@@ -5,6 +5,7 @@ import { generate, type Print } from '../src/lib/model';
 import { food, templateDraft, allPresets } from '../src/lib/templates';
 import { cardThemes } from '../src/lib/card-themes';
 import { exportPdf } from '../src/lib/pdf';
+import { christmasPackFilename, christmasPackProject } from '../src/lib/samples';
 const font = new Uint8Array(await readFile('public/fonts/Lato-Regular.ttf'));
 await mkdir('output/pdf', { recursive: true });
 for (const paper of ['A4', 'Letter'] as const)
@@ -75,6 +76,15 @@ await writeFile(
 const missing = structuredClone(latin);
 missing.words[0].text = 'Smile 😀';
 await assert.rejects(() => exportPdf(missing, true, font), /cannot display/);
+const oneCard = structuredClone(latin);
+oneCard.cards = oneCard.cards.slice(0, 1);
+const unused = oneCard.words.find((word) =>
+  !oneCard.cards[0].cells.some((cell) => cell.kind === 'word' && cell.wordId === word.id),
+);
+assert(unused);
+unused.text = 'Smile 😀';
+assert.equal((await exportPdf(oneCard, false, font)).cardPages, 1);
+await assert.rejects(() => exportPdf(oneCard, true, font), /cannot display/);
 const overflow = structuredClone(latin);
 overflow.words.forEach((w) => (w.text = 'W'.repeat(80)));
 await assert.rejects(() => exportPdf(overflow, false, font), /10 pt/);
@@ -102,6 +112,16 @@ for (const free of [true, false]) {
 console.log(
   `40-card A4 game pack: ${pack.cardPages} player + ${pack.extraPages} extra pages. Latin punctuation exports; missing glyphs and overflow reject clearly.`,
 );
+const christmas = allPresets.find((template) => template.id === 'christmas-bingo')!;
+const christmasA4 = christmasPackProject(christmas, 'A4');
+assert.deepEqual(christmasPackProject(christmas, 'Letter').cards, christmasA4.cards);
+assert.equal(new Set(christmasA4.cards.map((card) => JSON.stringify(card.cells))).size, 30);
+for (const paper of ['A4', 'Letter'] as const) {
+  const pdf = await PDFDocument.load(await readFile(`public/samples/${christmasPackFilename(paper)}`));
+  assert.equal(pdf.getTitle(), 'Christmas Bingo');
+  assert(pdf.getPageCount() > 15, 'Expected caller list and rules after 15 player pages');
+  assert(Math.abs(pdf.getPage(0).getWidth() - (paper === 'A4' ? 595.28 : 612)) < 0.01);
+}
 // Exercise every preset's artwork through the real exporter, including image paths,
 // names to write for icebreakers, and the widest four-up header arrangement.
 await mkdir('output/pdf/themes', { recursive: true });

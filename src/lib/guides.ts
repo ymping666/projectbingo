@@ -236,25 +236,26 @@ export const guides: Guide[] = [
   },
   {
     slug: 'holiday-bingo',
-    title: 'Holiday and Seasonal Bingo',
+    title: 'Free Printable Holiday Bingo Cards',
     description:
-      'Choose a text Bingo activity for a seasonal classroom session, family holiday table or birthday gathering, with practical guidance rather than duplicate print variants.',
+      'Find printable Christmas, holiday music, winter and New Year’s Eve Bingo cards. Download a ready-to-print PDF or customize a set for your class or party.',
     sections: [
       {
-        title: 'Autumn gatherings',
-        text: 'Halloween offers a family-friendly selection of creatures, costumes and decorations; remove any words your group dislikes. Thanksgiving focuses on food, gratitude and gathering. Both are called-word games, not activities that detect events around the table.',
+        title: 'Christmas, winter and New Year’s Eve Bingo',
+        text: 'Call Christmas words for a family or classroom game, or put on your own playlist for Christmas Music Bingo. The music pack has 12 cards and a song checklist. For a winter activity without Christmas words, choose Winter Bingo. New Year’s Eve Bingo works for a short countdown party.',
         links: [
-          ['halloween-bingo', 'Halloween'],
-          ['thanksgiving-bingo', 'Thanksgiving'],
+          ['christmas-bingo', 'Christmas word Bingo'],
+          ['christmas-music-bingo', 'Christmas Music Bingo'],
+          ['winter-bingo', 'Winter Bingo'],
+          ['new-years-eve-bingo', 'New Year’s Eve Bingo'],
         ],
       },
       {
-        title: 'Winter tables and celebrations',
-        text: 'Christmas Words covers seasonal decorations and traditions. Winter focuses on clothing, equipment and snow activities without requiring a Christmas setting. New Year’s Eve is a compact, year-independent called-word game for a short gathering.',
+        title: 'Halloween and Thanksgiving Bingo',
+        text: 'Halloween offers a family-friendly selection of creatures, costumes and decorations. Thanksgiving focuses on food, gratitude and gathering. In both games the host calls the words and players mark matching squares.',
         links: [
-          ['christmas-bingo', 'Christmas'],
-          ['winter-bingo', 'Winter'],
-          ['new-years-eve-bingo', 'New Year’s Eve'],
+          ['halloween-bingo', 'Halloween Bingo'],
+          ['thanksgiving-bingo', 'Thanksgiving Bingo'],
         ],
       },
       {

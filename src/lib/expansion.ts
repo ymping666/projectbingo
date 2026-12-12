@@ -468,6 +468,7 @@ export const expansionTemplates: Template[] = [
       'Start with 5 × 5 and a FREE center: each card contains 24 song titles. To fill all 25 squares with songs, turn FREE off and supply at least 25 distinct titles. Use 3 × 3 for a short round. Print one card per sheet for long titles, or two per A4 or Letter sheet for compact cards. Save project JSON to reprint the same layouts.',
     ],
     relatedIds: [
+      'christmas-music-bingo',
       'birthday-bingo',
       'office-buzzword-bingo',
       'conference-call-bingo',

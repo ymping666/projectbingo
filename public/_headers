@@ -3,3 +3,9 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'
+
+https://bingocardkit.com/samples/bingo-card-kit-christmas-music-bingo-sample.pdf
+  Link: <https://bingocardkit.com/templates/christmas-music-bingo/>; rel="canonical"
+
+https://bingocardkit.com/samples/bingo-card-kit-christmas-music-bingo-letter-sample.pdf
+  Link: <https://bingocardkit.com/templates/christmas-music-bingo/>; rel="canonical"

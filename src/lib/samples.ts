@@ -1,6 +1,7 @@
-import { generate } from './model';
+import { generate, type Print } from './model';
 import { expansionTemplates } from './expansion';
 import { templates, templateDraft, type Template } from './templates';
+import { christmasMusicCardCount, christmasMusicId } from './christmas-music';
 
 export const featuredIds = [
   ...new Set([
@@ -15,10 +16,12 @@ export const featuredIds = [
     ...templates.map((t) => t.id),
   ]),
 ];
-export function sampleProject(t: Template, variant?: string) {
-  let seed = 173 + t.words.length;
-  const rng = () =>
+function sampleRandom(seed: number) {
+  return () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+export function sampleProject(t: Template, variant?: string, paper: Print['paper'] = 'A4') {
+  const christmasMusic = t.id === christmasMusicId;
   const id =
     variant === 'lowercase'
       ? 'ABC00002'
@@ -39,14 +42,28 @@ export function sampleProject(t: Template, variant?: string) {
   const p = generate(
     {
       ...templateDraft(t, variant),
-      title: `${t.name} Bingo${variant ? ` ${variant}` : ''} (Sample)`,
-      count: 2,
+      title: christmasMusic ? 'Christmas Music Bingo' : `${t.name} Bingo${variant ? ` ${variant}` : ''} (Sample)`,
+      count: christmasMusic ? christmasMusicCardCount : 2,
     },
-    { paper: 'A4', perPage: 2, theme: 'themed' },
-    rng,
+    { paper, perPage: 2, theme: 'themed' },
+    sampleRandom(173 + t.words.length),
     id,
   );
   p.createdAt = '2026-10-22T00:00:00.000Z';
   return p;
 }
 export const sampleFilename = (id: string) => `bingo-card-kit-${id}-sample.pdf`;
+
+export const christmasPackCardCount = 30;
+export function christmasPackProject(t: Template, paper: Print['paper']) {
+  const project = generate(
+    { ...templateDraft(t), title: 'Christmas Bingo', count: christmasPackCardCount },
+    { paper, perPage: 2, theme: 'ink' },
+    sampleRandom(2512),
+    'DEC25030',
+  );
+  project.createdAt = '2026-12-12T00:00:00.000Z';
+  return project;
+}
+export const christmasPackFilename = (paper: Print['paper']) =>
+  `bingo-card-kit-christmas-bingo-30-cards-${paper.toLowerCase()}.pdf`;

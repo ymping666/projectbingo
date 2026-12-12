@@ -14,27 +14,37 @@ import { BrandMark, BingoHeading } from './BrandMark';
 import { cardStyle } from '../lib/card-art';
 export function download(data: BlobPart, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
+  try {
+    triggerDownload(url, name);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+}
+
+export function triggerDownload(url: string, name: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
   document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  try {
+    a.click();
+  } finally {
+    a.remove();
+  }
 }
 export function useProject(initial?: Project) {
   const [project, setP] = useState<Project | undefined>(initial),
     [ready, setReady] = useState(false),
     [save, setSave] = useState(''),
-    [writable, setWritable] = useState(false);
+    [isExample, setIsExample] = useState(true);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         setP(parseProject(raw));
+        setIsExample(false);
         setSave('Restored from this browser');
       }
-      setWritable(true);
     } catch (e) {
       setSave(
         `Local restore unavailable: ${(e as Error).message} Download JSON to keep your work.`,
@@ -43,19 +53,12 @@ export function useProject(initial?: Project) {
     setReady(true);
   }, []);
   useEffect(() => {
-    if (!ready || !project || !writable) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-      setSave('Saved on this browser');
-    } catch {
-      setSave('Local saving failed. Download project JSON to keep your work.');
-    }
-  }, [project, ready, writable]);
-  useEffect(() => {
     const listener = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY && e.newValue) {
         try {
           setP(parseProject(e.newValue));
+          setIsExample(false);
+          setSave('Restored from this browser');
         } catch {
           setSave(
             'Another tab supplied an invalid project. Your current project is unchanged.',
@@ -68,18 +71,28 @@ export function useProject(initial?: Project) {
   }, []);
   const setProject = (p: Project) => {
     setP(p);
-    setWritable(true);
+    setIsExample(false);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+      setSave('Saved on this browser');
+    } catch {
+      setSave('Local saving failed. Download project JSON to keep your work.');
+    }
   };
-  return { project, setProject, ready, save };
+  return { project, setProject, setExample: setP, isExample, ready, save };
 }
 export function ProjectTools({
   project,
   onImport,
   onMessage,
+  onSave,
+  confirmImport = !!project,
 }: {
   project?: Project;
   onImport: (p: Project) => void;
   onMessage: (s: string) => void;
+  onSave?: () => void;
+  confirmImport?: boolean;
 }) {
   async function load(file?: File) {
     if (!file) return;
@@ -88,7 +101,7 @@ export function ProjectTools({
         throw new Error('Project files must be at most 2 MB.');
       const next = parseProject(await file.text());
       if (
-        project &&
+        confirmImport &&
         !window.confirm(
           'Replace the current activity with this imported project? Download your current JSON first if you need it.',
         )
@@ -106,15 +119,16 @@ export function ProjectTools({
       <button
         className="text-button"
         disabled={!project}
-        onClick={() =>
-          project &&
+        onClick={() => {
+          if (!project) return;
           download(
             JSON.stringify(project, null, 2),
             `bingo-card-kit-${project.id}.json`,
             // Force a file download in embedded browsers that preview JSON MIME types.
             'application/octet-stream',
-          )
-        }
+          );
+          onSave?.();
+        }}
       >
         <Download size={15} /> Save project
       </button>

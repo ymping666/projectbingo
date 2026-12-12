@@ -11,8 +11,8 @@ import {
 import userEvent from '@testing-library/user-event';
 import { PDFDocument } from 'pdf-lib';
 import Editor from './Editor';
-import { generate, STORAGE_KEY, type Project } from '../lib/model';
-import { food, templateDraft } from '../lib/templates';
+import { advance, generate, STORAGE_KEY, type Project } from '../lib/model';
+import { allPresets, food, templateDraft } from '../lib/templates';
 import { track, trackHostStart } from '../lib/analytics';
 import Host from './Host';
 vi.mock('../lib/analytics', async (importOriginal) => ({
@@ -76,8 +76,9 @@ afterEach(() => {
 });
 it('searches and filters templates, restores focus, and preserves saved cards until generation', async () => {
   const user = userEvent.setup();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(initial()));
   render(<Editor initial={initial()} />);
-  await screen.findByText('Saved on this browser');
+  await screen.findByText('Restored from this browser');
   const before = localStorage.getItem(STORAGE_KEY);
   const trigger = screen.getByRole('button', { name: /Start with a template/ });
   await user.click(trigger);
@@ -125,7 +126,7 @@ it('completes 50 words → 40 cards → real A4 pack → hosting → undo → ve
   const user = userEvent.setup();
   const old = initial();
   const view = render(<Editor initial={old} />);
-  await screen.findByText('Saved on this browser');
+  await screen.findByText('Ready-to-print preview');
   expect(
     (screen.getByLabelText('Your words') as HTMLTextAreaElement).value.split(
       '\n',
@@ -220,8 +221,8 @@ it('keeps the current session playable and downloadable when local saving fails'
   });
   const user = userEvent.setup();
   render(<Editor initial={initial()} />);
-  await screen.findByText(/Local saving failed/);
   await user.click(screen.getByRole('link', { name: /Start hosting/ }));
+  await screen.findByText(/Local saving failed/);
   await user.click(screen.getByRole('button', { name: /Call first word/ }));
   expect(screen.getByText('1 of 50 words called')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Save project' }));
@@ -233,11 +234,63 @@ it('does not replace a corrupt saved project with the default example', async ()
   await screen.findByText(/Local restore unavailable/);
   expect(localStorage.getItem(STORAGE_KEY)).toBe('corrupt');
 });
+it.each([
+  ['christmas-bingo', undefined],
+  ['winter-bingo', undefined],
+  ['alphabet-bingo', 'lowercase'],
+])('opens %s %s as a matching preview, PDF and host activity on first visit', async (id, preset) => {
+  const user = userEvent.setup();
+  const template = allPresets.find((item) => item.id === id)!;
+  const expected = templateDraft(template, preset);
+  history.replaceState(null, '', `/?template=${id}${preset ? `&preset=${preset}` : ''}`);
+  const view = render(<Editor initial={initial()} />);
+  await screen.findByText('Ready-to-print preview');
+  expect((screen.getByLabelText('Card title') as HTMLInputElement).value).toBe(expected.title);
+  expect((screen.getByLabelText('Your words') as HTMLTextAreaElement).value).toBe(expected.text);
+  expect(view.container.querySelector('.card-title')?.textContent).toBe(expected.title);
+  expect(view.container.querySelectorAll('.bingo-cell')).toHaveLength(expected.size ** 2);
+  const cardId = view.container.querySelector('.card-footer span:last-child')?.textContent;
+  expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Download game pack' }));
+  await screen.findByText(/PDF ready:/, {}, { timeout: 15000 });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(window.confirm).not.toHaveBeenCalled();
+  const project = stored();
+  expect(project.cards[0].id).toBe(cardId);
+  expect(project.templateId).toBe(id);
+  expect((await PDFDocument.load(await blobBytes(blobs[0]))).getTitle()).toBe(expected.title);
+  expect(screen.getByRole('link', { name: 'Save the prepared PDF' }).getAttribute('download'))
+    .toBe(`bingo-card-kit-${project.id}-game-pack.pdf`);
+
+  await user.click(screen.getByRole('link', { name: /Start hosting/ }));
+  await user.type(screen.getByLabelText('Full card ID'), project.cards[0].id);
+  await user.click(screen.getByRole('button', { name: 'Check' }));
+  expect(await screen.findByText(/No completed line yet/)).toBeTruthy();
+}, 25000);
+it('switches the untouched home example without saving Food or requiring confirmation', async () => {
+  const user = userEvent.setup();
+  const view = render(<Editor initial={initial()} />);
+  await screen.findByText('Ready-to-print preview');
+  expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  await user.click(screen.getByRole('button', { name: /Start with a template/ }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Christmas Words' }));
+  expect(view.container.querySelector('.card-title')?.textContent).toBe('Christmas Words Bingo');
+  expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  expect(window.confirm).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText('Card title'), ' for school');
+  vi.mocked(window.confirm).mockReturnValueOnce(false);
+  await user.click(screen.getByRole('button', { name: /Start with a template/ }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Weather' }));
+  expect((screen.getByLabelText('Card title') as HTMLInputElement).value).toBe('Christmas Words Bingo for school');
+  expect(view.container.querySelector('.card-title')?.textContent).toBe('Christmas Words Bingo');
+});
 it('offers both dirty download branches and exports the exact new snapshot, with repeated-click protection', async () => {
   const user = userEvent.setup(),
-    old = initial();
+    old = advance(initial(), 1);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(old));
   render(<Editor initial={old} />);
-  await screen.findByText('Saved on this browser');
+  await screen.findByText('Restored from this browser');
   expect(track).not.toHaveBeenCalled();
   await user.click(
     screen.getByRole('button', { name: /Start with a template/ }),
@@ -251,7 +304,7 @@ it('offers both dirty download branches and exports the exact new snapshot, with
   await user.click(screen.getByRole('button', { name: 'Download cards only' }));
   expect(screen.getByRole('dialog')).toBeTruthy();
   await user.click(
-    screen.getByRole('button', { name: 'Download current card set' }),
+    screen.getByRole('button', { name: 'Download saved activity “Food Vocabulary Bingo”' }),
   );
   await screen.findByText(/PDF ready:/, {}, { timeout: 15000 });
   expect(stored().id).toBe(old.id);
@@ -259,8 +312,13 @@ it('offers both dirty download branches and exports the exact new snapshot, with
     (await PDFDocument.load(await blobBytes(blobs.at(-1)!))).getTitle(),
   ).toBe(old.title);
   await user.click(screen.getByRole('button', { name: 'Download cards only' }));
+  vi.mocked(window.confirm).mockReturnValueOnce(false);
+  await user.click(screen.getByRole('button', { name: 'Create and download “Weather Bingo”' }));
+  expect(stored().cards).toEqual(old.cards);
+  expect(stored().round).toEqual(old.round);
+  expect(blobs).toHaveLength(1);
   await user.dblClick(
-    screen.getByRole('button', { name: 'Generate new set & download' }),
+    screen.getByRole('button', { name: 'Create and download “Weather Bingo”' }),
   );
   await waitFor(() => expect(blobs).toHaveLength(2), { timeout: 15000 });
   const next = stored();
@@ -280,8 +338,9 @@ it('offers both dirty download branches and exports the exact new snapshot, with
 it('shows invalid edits near the action and excludes them from PDF export errors', async () => {
   const user = userEvent.setup();
   const original = initial();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(original));
   render(<Editor initial={original} />);
-  await screen.findByText('Saved on this browser');
+  await screen.findByText('Restored from this browser');
   await user.clear(screen.getByLabelText('Card title'));
 
   await user.click(
@@ -289,23 +348,29 @@ it('shows invalid edits near the action and excludes them from PDF export errors
   );
   const generationError = await screen.findByRole('alert');
   expect(generationError.closest('.editor-body')).toBeTruthy();
-  expect(generationError.textContent).toContain('Enter a title of 1–80 characters');
+  expect(generationError.textContent).toContain(
+    'Enter a title of 1–80 characters',
+  );
 
   await user.click(screen.getByRole('button', { name: 'Download cards only' }));
   await user.click(
-    screen.getByRole('button', { name: 'Generate new set & download' }),
+    screen.getByRole('button', { name: 'Create and download “Untitled Bingo”' }),
   );
   const downloadError = await screen.findByRole('alert');
   expect(downloadError.closest('.export-area')).toBeTruthy();
-  expect(downloadError.textContent).toContain('Enter a title of 1–80 characters');
+  expect(downloadError.textContent).toContain(
+    'Enter a title of 1–80 characters',
+  );
   expect(stored().id).toBe(original.id);
   expect(blobs).toHaveLength(0);
   expect(track).not.toHaveBeenCalled();
 
-  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
   await user.click(screen.getByRole('button', { name: 'Download cards only' }));
   await user.click(
-    screen.getByRole('button', { name: 'Download current card set' }),
+    screen.getByRole('button', { name: 'Download saved activity “Food Vocabulary Bingo”' }),
   );
   const fontError = await screen.findByRole('alert');
   expect(fontError.closest('.export-area')).toBeTruthy();
@@ -315,6 +380,39 @@ it('shows invalid edits near the action and excludes them from PDF export errors
     expect.objectContaining({ exportType: 'cards', errorCode: 'font_load' }),
   );
 });
+it('retries a transient font request and retains the PDF after the browser rejects auto-download', async () => {
+  const user = userEvent.setup();
+  const original = generate(
+    { ...templateDraft(food), count: 4 },
+    { paper: 'A4', perPage: 2, theme: 'ink' },
+  );
+  render(<Editor initial={original} />);
+  await screen.findByText('Ready-to-print preview');
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Network unavailable'));
+  vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(() => {
+    throw new Error('Browser rejected automatic download');
+  });
+
+  await user.click(screen.getByRole('button', { name: 'Download cards only' }));
+  const fallback = await screen.findByRole(
+    'link',
+    { name: 'Save the prepared PDF' },
+    { timeout: 3000 },
+  );
+  expect(fallback.getAttribute('href')).toBe('blob:test');
+  expect(fallback.getAttribute('download')).toBe(
+    `bingo-card-kit-${original.id}-cards.pdf`,
+  );
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(blobs).toHaveLength(1);
+  expect(
+    (await PDFDocument.load(await blobBytes(blobs[0]))).getPageCount(),
+  ).toBe(2);
+  expect(track).toHaveBeenCalledWith(
+    'export_error',
+    expect.objectContaining({ errorCode: 'download_error' }),
+  );
+});
 it('counts first actual call once across undo-to-zero, refresh and the independent host; imports old JSON without changing cards', async () => {
   const user = userEvent.setup();
   const legacy = JSON.parse(
@@ -322,7 +420,7 @@ it('counts first actual call once across undo-to-zero, refresh and the independe
   ) as Project;
   delete legacy.round.started;
   const view = render(<Editor initial={initial()} />);
-  await screen.findByText('Saved on this browser');
+  await screen.findByText('Ready-to-print preview');
   await user.upload(
     screen.getByLabelText('Import project JSON'),
     new File([JSON.stringify(legacy)], 'old-project.json', {
@@ -463,8 +561,9 @@ it('runs and restores the independent caller without changing an existing card p
 it('generates observed and people presets with matching print flow and no primary host action', async () => {
   const user = userEvent.setup();
   for (const id of ['office-buzzword-bingo', 'office-icebreaker']) {
+    localStorage.clear();
     const view = render(<Editor initial={initial()} />);
-    await screen.findByText('Saved on this browser');
+    await screen.findByText('Ready-to-print preview');
     await user.click(
       screen.getByRole('button', { name: /Start with a template/ }),
     );

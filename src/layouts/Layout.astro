@@ -187,6 +187,7 @@ const path = routePath(Astro.url.pathname);
           track('sample_download', {
             templateId: sample.dataset.sampleDownload,
             exportType: 'sample',
+            paper: sample.dataset.samplePaper,
           });
         const classroom =
           event.target instanceof Element
@@ -195,7 +196,7 @@ const path = routePath(Astro.url.pathname);
         const part = classroom?.dataset.classroomDownload;
         if (part && Object.hasOwn(classroomDownloadEvents, part))
           track(classroomDownloadEvents[part as ClassroomDownload], {
-            templateId: foodClassroomTemplate,
+            templateId: classroom?.dataset.classroomTemplate || foodClassroomTemplate,
             paper: classroom?.dataset.classroomPaper,
           });
         if (link)

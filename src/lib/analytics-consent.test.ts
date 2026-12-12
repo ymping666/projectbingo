@@ -41,6 +41,7 @@ it('requests nothing before opt-in or after rejection; contains script network f
 it('filters default GA page fields and stops events on withdrawal, even while the script loads', async () => {
   const a = await import('./analytics');
   const promise = a.setAnalyticsConsent(true);
+  a.track('classroom_pack_download', { paper: 'Letter' });
   await a.setAnalyticsConsent(false);
   const script = vi.mocked(document.head.append).mock
     .calls[0][0] as HTMLScriptElement;
@@ -63,6 +64,26 @@ it('filters default GA page fields and stops events on withdrawal, even while th
   const count = w.dataLayer.length;
   a.track('export_success');
   expect(w.dataLayer).toHaveLength(count);
+});
+it('retains a permitted download click during tag load and emits it after the page view', async () => {
+  const a = await import('./analytics');
+  const loading = a.setAnalyticsConsent(true);
+  const script = vi.mocked(document.head.append).mock.calls[0][0] as HTMLScriptElement;
+  const w = window as unknown as Window & { dataLayer: IArguments[] };
+  const eventCalls = () => w.dataLayer.map((args) => Array.from(args))
+    .filter(([type]) => type === 'event');
+
+  a.track('sample_download', { templateId: 'christmas-music-bingo', paper: 'Letter' });
+  expect(eventCalls()).toHaveLength(0);
+  script.dispatchEvent(new Event('load'));
+  expect(await loading).toBe(true);
+  expect(eventCalls().map(([, name]) => name)).toEqual(['page_view', 'sample_download']);
+  expect(eventCalls()[1][2]).toMatchObject({
+    template_id: 'christmas-music-bingo',
+    paper: 'Letter',
+    page_location: 'https://bingocardkit.com/',
+    landing_page_path: '/',
+  });
 });
 it('prevents all Google script loading in preview and automated browsers', async () => {
   vi.stubEnv('PUBLIC_DEPLOYMENT', 'preview');

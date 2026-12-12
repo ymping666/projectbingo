@@ -1,8 +1,9 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { templates } from '../src/lib/templates';
-import { featuredIds, sampleProject, sampleFilename } from '../src/lib/samples';
+import { featuredIds, sampleProject, sampleFilename, christmasPackProject, christmasPackFilename } from '../src/lib/samples';
 import { exportPdf } from '../src/lib/pdf';
 import { productionOrigin } from '../src/lib/deployment';
+import { christmasMusicId } from '../src/lib/christmas-music';
 const [templateId] = process.argv.slice(2);
 if (templateId && !featuredIds.includes(templateId))
   throw new Error(`Unknown sample template: ${templateId}`);
@@ -20,7 +21,32 @@ for (const t of selected) {
     `${productionOrigin}/templates/${t.id}/`,
   );
   await writeFile(`public/samples/${sampleFilename(t.id)}`, result.bytes);
-  console.log(`${t.name}: two sample cards, caller list and rules`);
+  if (t.id === christmasMusicId) {
+    const letter = await exportPdf(
+      sampleProject(t, undefined, 'Letter'),
+      true,
+      font,
+      undefined,
+      `${productionOrigin}/templates/${t.id}/`,
+    );
+    await writeFile(
+      `public/samples/${sampleFilename(`${t.id}-letter`)}`,
+      letter.bytes,
+    );
+  }
+  if (t.id === 'christmas-bingo') {
+    for (const paper of ['A4', 'Letter'] as const) {
+      const pack = await exportPdf(
+        christmasPackProject(t, paper),
+        true,
+        font,
+        undefined,
+        `${productionOrigin}/templates/${t.id}/`,
+      );
+      await writeFile(`public/samples/${christmasPackFilename(paper)}`, pack.bytes);
+    }
+  }
+  console.log(`${t.name}: printable cards, checklist and rules`);
 }
 
 const alphabet = templates.find((t) => t.id === 'alphabet-bingo')!;

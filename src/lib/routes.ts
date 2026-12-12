@@ -1,3 +1,5 @@
+import { christmasMusicId } from './christmas-music';
+
 export const templateIds = [
   'food-vocabulary-bingo',
   'animal-bingo',
@@ -13,6 +15,7 @@ export const templateIds = [
   'alphabet-bingo',
   'numbers-1-20-bingo',
   'thanksgiving-bingo',
+  christmasMusicId,
   'kindergarten-sight-word-bingo',
   'first-grade-sight-word-bingo',
   'second-grade-sight-word-bingo',

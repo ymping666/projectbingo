@@ -21,9 +21,19 @@ import {
   type Draft,
   type Print,
 } from '../lib/model';
-import { allPresets as templates, templateDraft } from '../lib/templates';
+import {
+  allPresets as templates,
+  templateDraft,
+  type Template,
+} from '../lib/templates';
 import { track, projectParameters, exportErrorCode } from '../lib/analytics';
-import { CardView, ProjectTools, Notice, useProject, download } from './shared';
+import {
+  CardView,
+  ProjectTools,
+  Notice,
+  useProject,
+  triggerDownload,
+} from './shared';
 import { HostSession } from './Host';
 import TemplatePicker from './TemplatePicker';
 import { ChoiceGroup } from './ChoiceGroup';
@@ -36,39 +46,44 @@ type EditorNotice = {
 };
 
 export default function Editor({ initial }: { initial: Project }) {
-  const { project, setProject, ready, save } = useProject(initial);
+  const { project, setProject, setExample, isExample, ready, save } =
+    useProject(initial);
   const p = project!;
   const [draft, setDraft] = useState<Draft>(draftOf(initial)),
+    [initialized, setInitialized] = useState(false),
     [index, setIndex] = useState(0),
     [notice, setNotice] = useState<EditorNotice | null>(null),
     [busy, setBusy] = useState(''),
     [progress, setProgress] = useState(0),
     [hosting, setHosting] = useState(false),
-    [downloadChoice, setDownloadChoice] = useState<boolean | null>(null);
+    [downloadChoice, setDownloadChoice] = useState<boolean | null>(null),
+    [preparedPdf, setPreparedPdf] = useState<{
+      url: string;
+      name: string;
+    } | null>(null);
   const operation = useRef(false),
+    draftEdited = useRef(false),
     choiceButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (downloadChoice !== null) choiceButton.current?.focus();
   }, [downloadChoice]);
   useEffect(() => {
+    if (preparedPdf) return () => URL.revokeObjectURL(preparedPdf.url);
+  }, [preparedPdf]);
+  useEffect(() => {
     if (!ready) return;
-    const t = templates.find(
-      (t) => t.id === new URLSearchParams(location.search).get('template'),
-    );
-    setDraft(
-      t
-        ? templateDraft(
-            t,
-            new URLSearchParams(location.search).get('preset') || undefined,
-          )
-        : draftOf(p),
-    );
-    setIndex(0);
+    const params = new URLSearchParams(location.search);
+    const template = templates.find((item) => item.id === params.get('template'));
+    if (template) selectTemplate(template, params.get('preset') || undefined);
+    else setDraft(draftOf(p));
+    setInitialized(true);
   }, [ready]);
   const imported = (next: Project) => {
     setProject(next);
     setDraft(draftOf(next));
+    draftEdited.current = false;
     setIndex(0);
+    setDownloadChoice(null);
   };
   let count = 0,
     duplicates = 0,
@@ -80,25 +95,53 @@ export default function Editor({ initial }: { initial: Project }) {
   } catch (e) {
     wordError = (e as Error).message;
   }
-  const dirty =
-    JSON.stringify({ ...draft, templateId: undefined }) !==
-    JSON.stringify({ ...draftOf(p), templateId: undefined });
-  const update = <K extends keyof Draft>(k: K, v: Draft[K]) =>
+  const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(p));
+  const activeTemplate = templates.find((item) => item.id === draft.templateId);
+  const update = <K extends keyof Draft>(k: K, v: Draft[K]) => {
+    draftEdited.current = true;
     setDraft((d) => ({ ...d, [k]: v }));
+  };
+  function generateFrom(nextDraft: Draft) {
+    return generate(
+      nextDraft,
+      nextDraft.mode === 'people' && p.mode !== 'people'
+        ? { ...p.print, perPage: 1 }
+        : p.print,
+    );
+  }
+  function selectTemplate(template: Template, preset?: string) {
+    if (operation.current) return false;
+    if (
+      draftEdited.current && dirty &&
+      !window.confirm('Replace your unsaved edits with this template?')
+    )
+      return false;
+    const nextDraft = templateDraft(template, preset);
+    if (isExample) {
+      const example = generateFrom(nextDraft);
+      setExample(example);
+      setDraft(draftOf(example));
+      setIndex(0);
+      setPreparedPdf(null);
+    } else {
+      setDraft(nextDraft);
+    }
+    draftEdited.current = false;
+    setDownloadChoice(null);
+    setNotice(null);
+    return true;
+  }
+  const keepExample = () => {
+    if (isExample) setProject(p);
+  };
   const confirmNew = () =>
+    isExample ||
     window.confirm(
       `Create a new activity? This replaces “${p.title}” (${p.id}), creates new card IDs, and resets the calling round. Previously printed cards still belong to the old project. Save its JSON first to keep it.`,
     );
   function createDraftSnapshot() {
-    const next = generate(
-      draft,
-      draft.mode === 'people' && p.mode !== 'people'
-        ? { ...p.print, perPage: 1 }
-        : p.print,
-    );
-    setProject(next);
-    setDraft(draftOf(next));
-    setIndex(0);
+    const next = generateFrom(draft);
+    imported(next);
     track('generation_success', projectParameters(next));
     return next;
   }
@@ -106,7 +149,7 @@ export default function Editor({ initial }: { initial: Project }) {
     if (operation.current || !ready) return;
     setNotice(null);
     try {
-      if ((dirty || p.round.started) && !confirmNew()) return;
+      if (!confirmNew()) return;
       operation.current = true;
       setBusy('Generating cards');
       await new Promise((r) => setTimeout(r, 20));
@@ -143,6 +186,7 @@ export default function Editor({ initial }: { initial: Project }) {
     if (fresh && !confirmNew()) return;
     operation.current = true;
     setDownloadChoice(null);
+    setPreparedPdf(null);
     let snapshot = p,
       stage: 'generation' | 'export' | 'download' = fresh
         ? 'generation'
@@ -157,15 +201,16 @@ export default function Editor({ initial }: { initial: Project }) {
         snapshot = createDraftSnapshot();
         stage = 'export';
         setBusy(pack ? 'Making game pack' : 'Making card PDF');
-      }
+      } else keepExample();
       const { exportPdf } = await import('../lib/pdf');
       const result = await exportPdf(snapshot, pack, undefined, setProgress);
       stage = 'download';
-      download(
-        result.bytes as BlobPart,
-        `bingo-card-kit-${snapshot.id}-${pack ? 'game-pack' : 'cards'}.pdf`,
-        'application/pdf',
+      const name = `bingo-card-kit-${snapshot.id}-${pack ? 'game-pack' : 'cards'}.pdf`;
+      const url = URL.createObjectURL(
+        new Blob([result.bytes as BlobPart], { type: 'application/pdf' }),
       );
+      setPreparedPdf({ url, name });
+      triggerDownload(url, name);
       setNotice({
         area: 'download',
         text: `PDF ready: ${result.cardPages} card pages${pack ? ` + ${result.extraPages} caller and rules pages` : ''}. Print at Actual size / 100%.`,
@@ -179,7 +224,7 @@ export default function Editor({ initial }: { initial: Project }) {
         area: 'download',
         text:
           stage === 'download'
-            ? 'The completed PDF could not download. Try downloading it again.'
+            ? 'The automatic download could not start. Use the save link if it appears below, or try again.'
             : e instanceof Error
               ? e.message
               : 'Could not prepare the PDF. Try again.',
@@ -197,8 +242,13 @@ export default function Editor({ initial }: { initial: Project }) {
       operation.current = false;
     }
   }
-  const print = <K extends keyof Print>(key: K, value: Print[K]) =>
-    setProject({ ...p, print: { ...p.print, [key]: value } });
+  const print = <K extends keyof Print>(key: K, value: Print[K]) => {
+    if (operation.current) return;
+    const next = { ...p, print: { ...p.print, [key]: value } };
+    if (isExample) setExample(next);
+    else setProject(next);
+  };
+  if (!initialized) return <p role="status">Loading the card maker…</p>;
   if (hosting)
     return (
       <div className="inline-host">
@@ -224,6 +274,9 @@ export default function Editor({ initial }: { initial: Project }) {
           <span className="small-pill">TEXT BINGO</span>
         </div>
         <div className="editor-body">
+          <a className="text-button preview-jump" href="#card-preview">
+            Preview and download cards <ArrowRight size={15} />
+          </a>
           <label htmlFor="template" id="template-label">
             Start with a template{' '}
             <span className="optional">or add your own words</span>
@@ -231,38 +284,25 @@ export default function Editor({ initial }: { initial: Project }) {
           <TemplatePicker
             value={draft.templateId}
             onChange={(t) => {
-              if (t) {
-                setDraft(templateDraft(t));
+              if (!t) update('templateId', undefined);
+              else if (selectTemplate(t)) {
                 track('template_used', { templateId: t.id, size: t.size });
-              } else setDraft({ ...draft, templateId: undefined });
+              }
             }}
           />
-          {templates.find((t) => t.id === draft.templateId)?.variants && (
+          {activeTemplate?.variants && (
             <fieldset>
-              <legend>Alphabet preset (edits only)</legend>
+              <legend>Alphabet preset</legend>
               <div className="segmented">
-                {templates
-                  .find((t) => t.id === draft.templateId)!
-                  .variants!.map((v) => (
+                {activeTemplate.variants.map((v) => (
                     <button
                       key={v.id}
-                      onClick={() =>
-                        setDraft(
-                          templateDraft(
-                            templates.find((t) => t.id === draft.templateId)!,
-                            v.id,
-                          ),
-                        )
-                      }
+                      onClick={() => selectTemplate(activeTemplate, v.id)}
                     >
                       {v.name}
                     </button>
-                  ))}
+                ))}
               </div>
-              <p className="field-help">
-                Switching edits the draft. Generate and confirm to replace the
-                saved activity.
-              </p>
             </fieldset>
           )}
           <ChoiceGroup
@@ -474,7 +514,7 @@ export default function Editor({ initial }: { initial: Project }) {
           )}
         </div>
       </div>
-      <div className="preview-panel">
+      <div className="preview-panel" id="card-preview">
         <div className="panel-heading">
           <span className="step-badge purple">2</span>
           <h2>Your cards, ready to go</h2>
@@ -489,14 +529,16 @@ export default function Editor({ initial }: { initial: Project }) {
           <strong>
             {dirty
               ? 'Your edits are not in this card set yet.'
-              : 'Current generated activity'}
+              : isExample
+                ? 'Ready-to-print preview'
+                : 'Current generated activity'}
           </strong>
           <span>
             {p.title} · {p.size} × {p.size} · {p.cards.length} cards
           </span>
           {dirty && (
             <p>
-              The preview and existing downloads belong to this saved set.
+              Preview and current downloads belong to “{p.title}”.
               Generate a new set to apply your edited words or template.
             </p>
           )}
@@ -559,8 +601,8 @@ export default function Editor({ initial }: { initial: Project }) {
         <div className="export-area">
           {dirty && (
             <p className="draft-export-hint">
-              You have ungenerated edits. Download will let you choose this
-              saved set or generate your changes first.
+              Choose the previewed set or create a new set from your edits
+              when you download.
             </p>
           )}
           <div className="export-heading">
@@ -591,14 +633,14 @@ export default function Editor({ initial }: { initial: Project }) {
                 disabled={!!busy}
                 onClick={() => void downloadSet(downloadChoice!, false)}
               >
-                Download current card set
+                Download {isExample ? 'preview' : 'saved activity'} “{p.title}”
               </button>
               <button
                 className="button primary"
                 disabled={!!busy}
                 onClick={() => void downloadSet(downloadChoice!, true)}
               >
-                Generate new set &amp; download
+                Create and download “{draft.title.trim() || 'Untitled Bingo'}”
               </button>
               <button
                 className="text-button"
@@ -635,6 +677,8 @@ export default function Editor({ initial }: { initial: Project }) {
                 href={withBase('/host/')}
                 onClick={(e) => {
                   e.preventDefault();
+                  if (operation.current) return;
+                  keepExample();
                   setHosting(true);
                 }}
               >
@@ -643,7 +687,18 @@ export default function Editor({ initial }: { initial: Project }) {
             )}
           </div>
           {notice?.area === 'download' && (
-            <Notice error={notice.error}>{notice.text}</Notice>
+            <>
+              <Notice error={notice.error}>{notice.text}</Notice>
+              {preparedPdf && (
+                <a
+                  className="text-button"
+                  href={preparedPdf.url}
+                  download={preparedPdf.name}
+                >
+                  Save the prepared PDF
+                </a>
+              )}
+            </>
           )}
           <p className="print-tip">
             Print at Actual size (100%).{' '}
@@ -652,11 +707,13 @@ export default function Editor({ initial }: { initial: Project }) {
         </div>
         <div className="local-bar">
           <ShieldCheck size={15} />
-          <span>{ready ? save : 'Loading saved activity…'}</span>
+          <span>{save || 'Saved when you generate, download, or host cards'}</span>
           <ProjectTools
             project={p}
             onImport={imported}
             onMessage={(text) => setNotice({ area: 'project', text })}
+            onSave={keepExample}
+            confirmImport={!isExample || dirty}
           />
         </div>
         {notice?.area === 'project' && <Notice>{notice.text}</Notice>}

@@ -125,6 +125,7 @@ export const cardThemes = {
   'action-words-bingo': profile('Ready, set, play', 'runner', 'coral'),
   'birthday-bingo': profile('Birthday wishes', 'balloon', 'party'),
   'christmas-bingo': profile('Holly & gold', 'tree', 'christmas'),
+  'christmas-music-bingo': profile('Holiday playlist', 'music', 'christmas'),
   'weather-bingo': profile('Hello sunshine', 'sun', 'sky'),
   'color-bingo': profile('Color studio', 'palette', 'rainbow'),
   'sight-word-bingo': profile('Little readers', 'book', 'school'),

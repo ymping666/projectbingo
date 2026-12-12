@@ -1,5 +1,6 @@
 import type { GameMode } from './model';
 import { expansionTemplates, activityPresets } from './expansion';
+import { christmasMusicTemplate } from './christmas-music';
 export type Template = {
   id: string;
   name: string;
@@ -209,6 +210,7 @@ export const templates: Template[] = [
       'Thanksgiving|Gratitude|Thankful|Family|Friends|Gathering|Guest|Welcome|Table|Tablecloth|Napkin|Plate|Bowl|Fork|Spoon|Turkey|Stuffing|Gravy|Mashed potatoes|Sweet potato|Cranberry|Corn|Green beans|Bread roll|Pumpkin|Pumpkin pie|Apple pie|Harvest|Autumn|Leaf|Acorn|Basket',
     ),
   },
+  christmasMusicTemplate,
   ...expansionTemplates,
 ];
 export { activityPresets };

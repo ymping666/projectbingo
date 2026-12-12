@@ -173,7 +173,9 @@ const CONSENT_KEY = 'bingo-card-kit:analytics-consent';
 let consent = false,
   active = false,
   loaded = false,
+  awaitingTag = false,
   loading: Promise<boolean> | undefined;
+const pendingEvents: [string, SafePayload][] = [];
 type GAWindow = Window & {
   dataLayer?: unknown[];
   gtag?: (...args: unknown[]) => void;
@@ -210,6 +212,7 @@ export async function setAnalyticsConsent(allow: boolean): Promise<boolean> {
     !allow;
   if (!allow) {
     active = false;
+    pendingEvents.length = 0;
     landing = undefined;
     try {
       sessionStorage.removeItem(LANDING_KEY);
@@ -223,8 +226,7 @@ export async function setAnalyticsConsent(allow: boolean): Promise<boolean> {
     return true;
   }
   if (loading) {
-    const ok = await loading;
-    active = consent && ok;
+    await loading;
     return active;
   }
   w.dataLayer = w.dataLayer || [];
@@ -259,6 +261,7 @@ export async function setAnalyticsConsent(allow: boolean): Promise<boolean> {
     cookie_flags: 'SameSite=Lax;Secure',
   });
   landingPagePath();
+  awaitingTag = true;
   loading = new Promise<boolean>((resolve) => {
     const script = document.createElement('script');
     script.async = true;
@@ -266,24 +269,33 @@ export async function setAnalyticsConsent(allow: boolean): Promise<boolean> {
     script.referrerPolicy = 'no-referrer';
     const timer = setTimeout(() => {
       active = false;
+      awaitingTag = false;
+      pendingEvents.length = 0;
       resolve(false);
     }, 8000);
     script.onload = () => {
       clearTimeout(timer);
       loaded = true;
+      awaitingTag = false;
       active = consent;
-      if (active)
+      const queued = pendingEvents.splice(0);
+      if (active) {
         w.gtag?.('event', 'page_view', {
           page_location: safePageLocation(location.pathname),
           page_title: 'Bingo Card Kit',
           page_referrer: referrer,
           landing_page_path: landingPagePath(),
         });
+        for (const [event, payload] of queued)
+          w.gtag?.('event', event, payload);
+      }
       resolve(active);
     };
     script.onerror = () => {
       clearTimeout(timer);
       active = false;
+      awaitingTag = false;
+      pendingEvents.length = 0;
       resolve(false);
     };
     document.head.append(script);
@@ -291,12 +303,15 @@ export async function setAnalyticsConsent(allow: boolean): Promise<boolean> {
   return loading;
 }
 export const track = createTracker(
-  (event, payload) =>
-    (window as GAWindow).gtag?.('event', event, {
+  (event, payload) => {
+    const eventPayload = {
       ...payload,
       landing_page_path: landingPagePath(),
-    }),
-  () => eligible() && consent && active,
+    };
+    if (active) (window as GAWindow).gtag?.('event', event, eventPayload);
+    else if (pendingEvents.length < 20) pendingEvents.push([event, eventPayload]);
+  },
+  () => eligible() && consent && (active || awaitingTag),
   () => location.pathname,
 );
 export function projectParameters(p: Project): EventInput {

@@ -132,6 +132,19 @@ function centered(
   );
 }
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+async function loadPdfFont() {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(withBase('/fonts/Lato-Regular.ttf'));
+      if (response.ok) return new Uint8Array(await response.arrayBuffer());
+      if (response.status < 500) break;
+    } catch {
+      // A network or response-body failure may clear on a second request.
+    }
+  }
+  throw new Error('The local PDF font could not load. Please try again.');
+}
+
 export async function exportPdf(
   p: Project,
   pack: boolean,
@@ -141,15 +154,26 @@ export async function exportPdf(
 ): Promise<ExportResult> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  if (!fontBytes) {
-    const response = await fetch(withBase('/fonts/Lato-Regular.ttf'));
-    if (!response.ok)
-      throw new Error('The local PDF font could not load. Please try again.');
-    fontBytes = new Uint8Array(await response.arrayBuffer());
+  fontBytes ??= await loadPdfFont();
+  let font: PDFFont;
+  let supported: Set<number>;
+  try {
+    font = await doc.embedFont(fontBytes, { subset: true });
+    supported = new Set(font.getCharacterSet());
+  } catch {
+    throw new Error('The local PDF font could not load. Please try again.');
   }
-  const font = await doc.embedFont(fontBytes, { subset: true });
-  const supported = new Set(font.getCharacterSet());
-  for (const text of [p.title, ...p.words.map((w) => w.text)]) {
+  const wordMap = new Map(p.words.map((w) => [w.id, w.text]));
+  const printedWords = pack
+    ? p.words.map((w) => w.text)
+    : new Set(
+        p.cards.flatMap((card) =>
+          card.cells.flatMap((cell) =>
+            cell.kind === 'word' ? [wordMap.get(cell.wordId) ?? ''] : [],
+          ),
+        ),
+      );
+  for (const text of [p.title, ...printedWords]) {
     const missing = [...text].filter((c) => !supported.has(c.codePointAt(0)!));
     if (missing.length)
       throw new Error(
@@ -167,7 +191,6 @@ export async function exportPdf(
   const areaW = (pw - margin * 2 - gap * (cols - 1)) / cols,
     areaH = (ph - margin * 2 - 16 - gap * (rows - 1)) / rows;
   const side = Math.min(areaW, areaH - cardAllowance);
-  const wordMap = new Map(p.words.map((w) => [w.id, w.text]));
   const { palette } = cardStyle(p.print.theme, p.templateId);
   const accent = pdfColor(palette.light);
   let page: PDFPage | undefined;
@@ -323,7 +346,8 @@ export async function exportPdf(
             `How to play: ${p.title}`,
             p.mode === 'people'
               ? 'Meet people who match the prompts. Ask before writing a name on the printed line. Anyone can pass. Decide in advance whether a name may appear more than once. Do not enter names on the website.'
-              : p.templateId === 'music-bingo'
+              : p.templateId === 'music-bingo' ||
+                  p.templateId === 'christmas-music-bingo'
                 ? 'Play songs in your own music player. Agree whether a short clip or the full song counts. Players mark a song title only after hearing it. Record each played title on the activity checklist. The website does not play music, import playlists or recognize songs.'
                 : 'Observe events or items during the agreed activity. Mark a matching entry only when it happens. Agree on what counts before play. The website does not detect real-world events.',
             `Give each player a card. ${p.free ? 'The center logo is your free space and starts marked.' : 'There is no free center space.'}`,
@@ -366,7 +390,11 @@ export async function exportPdf(
     const x = pw - margin - width;
     const y = 19;
     firstPage.drawText(label, {
-      x, y, size, font, color: rgb(0.13, 0.35, 0.25),
+      x,
+      y,
+      size,
+      font,
+      color: rgb(0.13, 0.35, 0.25),
     });
     const link = doc.context.obj({
       Type: 'Annot',

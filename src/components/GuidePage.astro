@@ -67,6 +67,7 @@ const linkPath = (id: string) =>
     {
       g.sections.map((s) => (
         <section>
+          <h2>{s.title}</h2>
           <p>{s.text}</p>
           {s.links && (
             <div class="related-links">

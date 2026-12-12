@@ -1598,6 +1598,10 @@ details select {
     flex-wrap: wrap;
   }
 }
+
+.editor-body .preview-jump {
+  display: none;
+}
 @media (max-width: 640px) {
   html {
     font-size: 14px;
@@ -1677,8 +1681,14 @@ details select {
   .editor-body {
     padding: 20px;
   }
+  .editor-body .preview-jump {
+    display: inline-flex;
+    min-height: 44px;
+    margin-bottom: 8px;
+  }
   .preview-panel {
     border-top: 1px solid #dfe6d7;
+    scroll-margin-top: 16px;
   }
   .preview-stage {
     padding: 18px 24px 12px;

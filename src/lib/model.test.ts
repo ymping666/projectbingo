@@ -199,7 +199,7 @@ describe('atomic JSON validation', () => {
   });
 });
 it('ships thirty-five distinct useful templates and exactly 50 food words', () => {
-  expect(templates).toHaveLength(35);
+  expect(templates).toHaveLength(36);
   expect(food.words).toHaveLength(50);
   for (const t of templates) {
     expect(new Set(t.words).size).toBe(t.words.length);

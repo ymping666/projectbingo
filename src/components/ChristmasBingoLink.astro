@@ -2,20 +2,33 @@
 import { withBase } from '../lib/url';
 ---
 
-<p class="christmas-bingo-link">
-  <a href={withBase('/templates/christmas-bingo/')}>
-    Printable Christmas Bingo cards <span aria-hidden="true">↗</span>
-  </a>
-  <span>Print two sample cards and a caller list, or make your own set.</span>
-</p>
+<div class="christmas-bingo-links">
+  <p>
+    <a href={withBase('/templates/christmas-bingo/')}>
+      Printable Christmas Bingo cards <span aria-hidden="true">↗</span>
+    </a>
+    <span>Print 30 cards and a caller list, or make your own set.</span>
+  </p>
+  <p>
+    <a href={withBase('/templates/christmas-music-bingo/')}>
+      Christmas Music Bingo <span aria-hidden="true">↗</span>
+    </a>
+    <span>Print 12 cards and check off songs as you play them.</span>
+  </p>
+</div>
 
 <style>
-  .christmas-bingo-link {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 16px;
+  .christmas-bingo-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 12px;
     margin: 0 0 24px;
+  }
+
+  .christmas-bingo-links p {
+    display: grid;
+    gap: 4px;
+    margin: 0;
     padding: 14px 18px;
     border: 1px solid #dce5d6;
     border-radius: 12px;
