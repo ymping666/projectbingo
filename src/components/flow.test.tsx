@@ -15,6 +15,7 @@ import { advance, generate, STORAGE_KEY, type Project } from '../lib/model';
 import { allPresets, food, templateDraft } from '../lib/templates';
 import { track, trackHostStart } from '../lib/analytics';
 import Host from './Host';
+import ConferenceBingo from './ConferenceBingo';
 vi.mock('../lib/analytics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/analytics')>()),
   track: vi.fn(),
@@ -53,6 +54,7 @@ beforeEach(() => {
       },
     });
   localStorage.clear();
+  sessionStorage.clear();
   history.replaceState(null, '', '/');
   blobs = [];
   vi.mocked(track).mockClear();
@@ -234,6 +236,51 @@ it('does not replace a corrupt saved project with the default example', async ()
   await screen.findByText(/Local restore unavailable/);
   expect(localStorage.getItem(STORAGE_KEY)).toBe('corrupt');
 });
+it('keeps printed card IDs on reprint and restores the previous project after a confirmed replacement', async () => {
+  const user = userEvent.setup();
+  const first = initial();
+  const renderEditor = () => render(<Editor initial={initial()} />);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(first));
+  let view = renderEditor();
+  await user.click(screen.getByRole('button', { name: 'US Letter' }));
+  await user.click(screen.getByRole('button', { name: 'Download cards only' }));
+  await screen.findByText(/PDF ready:/, {}, { timeout: 15000 });
+  expect(stored().cards).toEqual(first.cards);
+  expect(stored().round).toEqual(first.round);
+  vi.mocked(window.confirm).mockReturnValueOnce(false);
+  await user.click(screen.getByRole('button', { name: 'Create a new card set' }));
+  expect(stored().id).toBe(first.id);
+  await user.click(screen.getByRole('button', { name: 'Create a new card set' }));
+  await screen.findByText(/Created 40 distinct/);
+  expect(stored().id).not.toBe(first.id);
+  view.unmount();
+  view = renderEditor();
+  await user.click(screen.getByRole('button', { name: 'Restore previous activity' }));
+  expect(stored().cards).toEqual(first.cards);
+  expect(stored().round).toEqual(first.round);
+  expect(stored().print.paper).toBe('Letter');
+}, 25000);
+
+it('keeps the last valid preview while editing a card number', async () => {
+  const user = userEvent.setup();
+  const first = initial();
+  render(<Editor initial={first} />);
+  await user.click(screen.getByRole('button', { name: 'Next card' }));
+  const input = screen.getByLabelText('Preview card number') as HTMLInputElement;
+  const title = screen.getByLabelText('Card title') as HTMLInputElement;
+  await user.type(title, ' for school');
+  for (const invalid of ['', '0', '1.5', '41']) {
+    await user.clear(input);
+    if (invalid) await user.type(input, invalid);
+    expect(screen.getByText(first.cards[1].id)).toBeTruthy();
+    await user.tab();
+    expect(input.value).toBe('2');
+  }
+  await user.clear(input);
+  await user.type(input, '3{Enter}');
+  expect(screen.getByText(first.cards[2].id)).toBeTruthy();
+  expect(title.value).toBe('Food Vocabulary Bingo for school');
+});
 it.each([
   ['christmas-bingo', undefined],
   ['winter-bingo', undefined],
@@ -259,6 +306,7 @@ it.each([
   const project = stored();
   expect(project.cards[0].id).toBe(cardId);
   expect(project.templateId).toBe(id);
+  expect(location.search).toBe('');
   expect((await PDFDocument.load(await blobBytes(blobs[0]))).getTitle()).toBe(expected.title);
   expect(screen.getByRole('link', { name: 'Save the prepared PDF' }).getAttribute('download'))
     .toBe(`bingo-card-kit-${project.id}-game-pack.pdf`);
@@ -267,6 +315,10 @@ it.each([
   await user.type(screen.getByLabelText('Full card ID'), project.cards[0].id);
   await user.click(screen.getByRole('button', { name: 'Check' }));
   expect(await screen.findByText(/No completed line yet/)).toBeTruthy();
+  view.unmount();
+  render(<Editor initial={initial()} />);
+  await screen.findByText(project.cards[0].id);
+  expect(screen.getByRole('button', { name: 'Download this set' })).toBeTruthy();
 }, 25000);
 it('switches the untouched home example without saving Food or requiring confirmation', async () => {
   const user = userEvent.setup();
@@ -513,7 +565,7 @@ it('loads lowercase as a draft, switches uppercase without touching printed card
   ).toBe(Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ').join('\n'));
   expect(stored().cards).toEqual(original.cards);
   vi.mocked(window.confirm).mockReturnValue(false);
-  await user.click(screen.getByRole('button', { name: /Generate/ }));
+  await user.click(screen.getByRole('button', { name: 'Generate new card set' }));
   expect(window.confirm).toHaveBeenCalled();
   expect(stored().id).toBe(original.id);
 });
@@ -542,6 +594,8 @@ it('runs and restores the independent caller without changing an existing card p
   view.unmount();
   render(<CallerTool />);
   await screen.findByText('29 remaining · 1 of 30 called');
+  expect((screen.getByLabelText('Caller word list') as HTMLTextAreaElement).value)
+    .toBe(Array.from({ length: 30 }, (_, i) => `Caller word ${i + 1}`).join('\n'));
   expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
   await user.click(screen.getByRole('button', { name: 'Restart' }));
   await screen.findByText('30 remaining · 0 of 30 called');
@@ -557,6 +611,65 @@ it('runs and restores the independent caller without changing an existing card p
   await screen.findByText('Project imported. Your cards and round are ready.');
   expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
   expect(screen.getByRole('button', { name: /Next word/ })).toBeDefined();
+});
+it.each(['office-icebreaker', 'conference-call-bingo'])('only shows manual checking for the imported %s project', async (id) => {
+  const user = userEvent.setup();
+  const template = allPresets.find((t) => t.id === id)!;
+  const project = generate({ ...templateDraft(template), count: 2 }, initial().print);
+  render(<CallerTool />);
+  await user.upload(screen.getByLabelText('Import project JSON'),
+    new File([JSON.stringify(project)], 'activity.json', { type: 'application/json' }));
+  const showCard = await screen.findByRole('button', { name: 'Show card' });
+  expect(screen.queryByRole('button', { name: /Call first word|Next word|Undo/ })).toBeNull();
+  await user.type(screen.getByLabelText('Full card ID'), project.cards[0].id);
+  await user.click(showCard);
+  expect(screen.getByText(project.cards[0].id)).toBeTruthy();
+  expect(screen.queryByText(/completed line/i)).toBeNull();
+});
+
+it('clears a checked card when its ID or calling progress changes', async () => {
+  const user = userEvent.setup();
+  const original = initial();
+  const project = advance(original, original.words.length);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+  render(<Host />);
+  const input = await screen.findByLabelText('Full card ID');
+  const check = screen.getByRole('button', { name: 'Check' });
+  await user.type(input, project.cards[0].id);
+  await user.click(check);
+  expect(screen.getByText(new RegExp(`Card ${project.cards[0].id} has`))).toBeTruthy();
+  await user.clear(input);
+  await user.type(input, project.cards[1].id);
+  expect(screen.queryByText(/completed lines/)).toBeNull();
+  await user.click(check);
+  expect(screen.getByText(new RegExp(`Card ${project.cards[1].id} has`))).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(screen.queryByText(/completed lines/)).toBeNull();
+  await user.click(check);
+  expect(screen.getByText(/49 words called/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Start a new round' }));
+  expect(screen.queryByText(/completed lines/)).toBeNull();
+});
+
+it('counts two distinct conference marks once and ignores repeated toggles', async () => {
+  const user = userEvent.setup();
+  const template = allPresets.find((t) => t.id === 'conference-call-bingo')!;
+  history.replaceState(null, '', '/templates/conference-call-bingo/?from=conference-share');
+  render(<ConferenceBingo words={template.words} printUrl="/sample.pdf" />);
+  expect(track).toHaveBeenCalledWith('conference_share_visit', { templateId: template.id, source: 'conference-share' }, 'conference_share_visit');
+  await user.click(screen.getByRole('button', { name: 'Share this game' }));
+  await screen.findByText('Link copied.');
+  expect(await navigator.clipboard.readText()).toBe(`${location.origin}/templates/conference-call-bingo/?from=conference-share`);
+  await user.click(screen.getByRole('button', { name: 'Play on this phone' }));
+  const [first, second] = within(screen.getByLabelText('Your Conference Call Bingo card')).getAllByRole('button');
+  await user.click(first);
+  await user.click(first);
+  await user.click(first);
+  expect(vi.mocked(track).mock.calls.filter(([event]) => event === 'conference_two_marks')).toHaveLength(0);
+  await user.click(second);
+  await user.click(second);
+  await user.click(second);
+  expect(vi.mocked(track).mock.calls.filter(([event]) => event === 'conference_two_marks')).toHaveLength(1);
 });
 it('generates observed and people presets with matching print flow and no primary host action', async () => {
   const user = userEvent.setup();

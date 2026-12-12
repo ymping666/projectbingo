@@ -7,6 +7,7 @@ import { featured, related } from '../../lib/template-content';
 import { CardView } from '../../components/shared';
 import AdSlot from '../../components/AdSlot.astro';
 import FoodClassroomPack from '../../components/FoodClassroomPack.astro';
+import ConferenceBingo from '../../components/ConferenceBingo';
 import { classroomPapers, foodClassroomTemplate } from '../../lib/food-classroom';
 import { christmasMusicCardCount, christmasMusicId } from '../../lib/christmas-music';
 import { deployment, productionOrigin } from '../../lib/deployment';
@@ -18,6 +19,7 @@ const p = sampleProject(t);
 const content = featured[t.id];
 const christmas = t.id === 'christmas-bingo';
 const christmasMusic = t.id === christmasMusicId;
+const conference = t.id === 'conference-call-bingo';
 const hasClassroomPack = t.id === foodClassroomTemplate;
 const title = hasClassroomPack
   ? 'Free ESL Food Bingo PDF – 24 Cards & Flashcards'
@@ -78,7 +80,7 @@ const recommendations = (t.relatedIds || related[t.id] || []).map(
         data-template-use={t.id}
         data-template-size={t.size}>Use this template <span>↗</span></a
       >
-        {!christmas && <a
+        {!christmas && !conference && <a
           class="button secondary"
           href={withBase(`/samples/${sampleFilename(t.id)}`)}
           download
@@ -95,11 +97,11 @@ const recommendations = (t.relatedIds || related[t.id] || []).map(
           >Download US Letter PDF</a>
         )}
       </div>
-      <p>{christmas
+      {!conference && <p>{christmas
         ? `Each PDF includes ${christmasPackCardCount} different cards, two per page, plus the caller list and rules.`
         : christmasMusic
           ? `Each PDF includes ${christmasMusicCardCount} different cards, a song checklist, and rules.`
-          : 'The A4 sample includes two cards and instructions.'}</p>
+          : 'The A4 sample includes two cards and instructions.'}</p>}
       {christmas && (
         <p>
           <a href="#word-list">See all {t.words.length} Christmas Bingo words</a>
@@ -119,7 +121,13 @@ const recommendations = (t.relatedIds || related[t.id] || []).map(
         }
       </p><a href={withBase('/how-to-play/')}>Read the full rules ↗</a>
     </div><div class="template-sample">
-      <CardView project={p} card={p.cards[0]} /><p>
+      <div id="template-card-sample"><CardView project={p} card={p.cards[0]} /></div>
+      <button class="text-button" id="open-card-zoom" type="button" hidden>Enlarge sample card</button>
+      <dialog id="card-zoom" aria-label="Enlarged sample card">
+        <form method="dialog"><button class="text-button" type="submit">Close preview</button></form>
+        <div id="zoom-card-content" tabindex="0" aria-label="Sample card"></div>
+      </dialog>
+      <p>
         Sample card. {
           t.mode === 'observed'
             ? 'Open the template to make your own activity.'
@@ -132,6 +140,9 @@ const recommendations = (t.relatedIds || related[t.id] || []).map(
       </p>
     </div>
   </section>}
+  {conference && (
+    <ConferenceBingo words={t.words} printUrl={withBase(`/samples/${sampleFilename(t.id)}`)} client:load />
+  )}
   {
     t.notes && (
       <article class="article">
@@ -339,3 +350,34 @@ const recommendations = (t.relatedIds || related[t.id] || []).map(
     </p>
   </section><AdSlot /></Layout
 >
+
+<script>
+  const open = document.querySelector<HTMLButtonElement>('#open-card-zoom');
+  const dialog = document.querySelector<HTMLDialogElement>('#card-zoom');
+  const card = document.querySelector('#template-card-sample .bingo-card');
+  const content = document.querySelector('#zoom-card-content');
+  if (open && dialog && card && content && typeof dialog.showModal === 'function') {
+    open.hidden = false;
+    open.addEventListener('click', () => {
+      if (!content.firstChild) content.append(card.cloneNode(true));
+      dialog.showModal();
+    });
+  }
+</script>
+
+<style>
+  #open-card-zoom:not([hidden]) { min-height: 44px; margin-top: 6px; }
+  #open-card-zoom[hidden] { display: none; }
+  #card-zoom {
+    width: min(calc(100% - 16px), 580px);
+    padding: 12px;
+    border: 1px solid #aab9a8;
+    border-radius: 12px;
+    background: #f5f8ee;
+  }
+  #card-zoom::backdrop { background: #1e392b99; }
+  #card-zoom form { display: flex; justify-content: end; margin-bottom: 8px; }
+  #card-zoom button { min-height: 44px; }
+  #zoom-card-content { overflow: auto; }
+  #zoom-card-content :global(.bingo-card) { min-width: 350px; }
+</style>

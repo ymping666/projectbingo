@@ -1,10 +1,15 @@
 ---
-import { withBase } from '../../lib/url';
 import Layout from '../../layouts/Layout.astro';
-import { activityPresets, templates } from '../../lib/templates';
-import { sampleProject } from '../../lib/samples';
-import { CardView } from '../../components/shared';
+import { withBase } from '../../lib/url';
+import {
+  templates,
+  templateGroups,
+  templateGroup,
+  templateSearchText,
+} from '../../lib/templates';
+import { cardStyle } from '../../lib/card-art';
 import { guides } from '../../lib/guides';
+import { Search, ArrowUpRight } from 'lucide-react';
 import AdSlot from '../../components/AdSlot.astro';
 import ChristmasBingoLink from '../../components/ChristmasBingoLink.astro';
 ---
@@ -12,109 +17,86 @@ import ChristmasBingoLink from '../../components/ChristmasBingoLink.astro';
 <Layout
   title={`${templates.length} Free Printable Bingo Templates`}
   description={`Browse ${templates.length} editable Bingo templates for words, letters, numbers, music and celebrations. Preview real cards and customize a printable activity.`}
-  ><section class="page-intro">
-    <div class="eyebrow">READY, SET, BINGO</div><h1>
-      A theme for <em>your table.</em>
-    </h1><p>
-      {templates.length} ready-to-use templates. Words, letters and numbers, free
-      to print, edit and play.
-    </p>
-  </section><ChristmasBingoLink /><p class="honest-note">
-    <a href={withBase('/classroom-bingo/')}
-      >Choose and organize a classroom activity</a
-    > · <a href={withBase('/blank-bingo-cards/')}
-      >Download blank handwriting cards</a
-    >
-  </p>
-  {
-    [
-      'Classroom & learning',
-      'Everyday vocabulary',
-      'Holidays & celebrations',
-      'Activities',
-    ].map((group) => (
-      <section>
-        <>
-          <>
-            <h2 class="directory-category">{group}</h2>
-            <p>
-              {group === 'Classroom & learning'
-                ? 'Choose a recognition, reading or phonics task. Grid size follows your actual word pool.'
-                : group === 'Everyday vocabulary'
-                  ? 'Review familiar topics with clear word calls, then add discussion or definition clues.'
-                  : group === 'Holidays & celebrations'
-                    ? 'Choose a seasonal table activity and adapt the words for your guests.'
-                    : 'Listen for songs or observe phrases and events. Play music in your own player, mark matches on paper, and confirm wins manually.'}
-            </p>
-          </>
-          <div class="template-directory">
-            {templates
-              .filter((t) =>
-                group === 'Classroom & learning'
-                  ? ['Sight words', 'Phonics', 'Letters and numbers'].includes(
-                      t.category,
-                    ) ||
-                    ['sight-word-bingo', 'classroom-objects-bingo'].includes(
-                      t.id,
-                    )
-                  : group === 'Holidays & celebrations'
-                    ? t.category === 'Celebrations'
-                    : group === 'Activities'
-                      ? t.category === 'Activities'
-                      : ![
-                          'Sight words',
-                          'Phonics',
-                          'Letters and numbers',
-                          'Celebrations',
-                          'Activities',
-                        ].includes(t.category) &&
-                        ![
-                          'sight-word-bingo',
-                          'classroom-objects-bingo',
-                        ].includes(t.id),
-              )
-              .map((t, i) => (
-                <a
-                  class={`directory-card tone-${i % 4}`}
-                  href={withBase(`/templates/${t.id}/`)}
+>
+  <section class="catalog" aria-labelledby="catalog-title">
+    <h1 id="catalog-title">Find a Bingo template</h1>
+    <div class="catalog-controls" hidden>
+      <label class="catalog-search">
+        <Search size={18} aria-hidden="true" />
+        <input
+          id="catalog-search"
+          type="search"
+          aria-label="Search templates"
+          placeholder="Search music, birthdays, sight words…"
+        />
+      </label>
+      <div class="catalog-groups" role="group" aria-label="Template categories">
+        {
+          templateGroups.map((group, i) => (
+            <button
+              type="button"
+              data-catalog-filter={group}
+              aria-pressed={i === 0}
+            >
+              {group}
+            </button>
+          ))
+        }
+      </div>
+      <p class="catalog-count" aria-live="polite">
+        {templates.length} templates
+      </p>
+    </div>
+    <ul class="catalog-grid">
+      {
+        templates.map((t) => {
+          const { palette } = cardStyle('themed', t.id);
+          return (
+            <li
+              data-catalog-card
+              data-group={templateGroup(t)}
+              data-search={templateSearchText(t)}
+            >
+              <a href={withBase(`/templates/${t.id}/`)} class="catalog-tile">
+                <span
+                  class="catalog-thumbnail"
+                  aria-hidden="true"
+                  style={`--tile-light:${palette.light};--tile-dark:${palette.dark};--tile-line:${palette.line}`}
                 >
-                  <>
-                    <div class="directory-top">
-                      <>
-                        <span class="template-icon">{t.icon}</span>
-                        <span class="small-pill">{t.category}</span>
-                      </>
-                    </div>
-                    <div
-                      class="directory-preview"
-                      aria-label={`${t.name} sample ${t.size} by ${t.size} card`}
-                    >
-                      <CardView
-                        project={sampleProject(t)}
-                        card={sampleProject(t).cards[0]}
-                      />
-                    </div>
-                    <h3>{t.name}</h3>
-                    <p>{t.description}</p>
-                    <div class="directory-bottom">
-                      <>
-                        <span>
-                          {t.words.length} words · {t.size} × {t.size}
-                        </span>
-                        <strong>Take a look ↗</strong>
-                      </>
-                    </div>
-                  </>
-                </a>
-              ))}
-          </div>
-        </>
-      </section>
-    ))
-  }<section class="article">
-    <h2>More ways to play</h2><div class="related-links">
+                  <span class="catalog-paper">
+                    <span>BINGO</span>
+                    <span class="catalog-mini-grid">{t.icon}</span>
+                  </span>
+                </span>
+                <span class="catalog-name">{t.name}</span>
+                <span class="catalog-detail">
+                  {t.words.length} words · {t.size} × {t.size}
+                </span>
+                <ArrowUpRight
+                  className="catalog-arrow"
+                  size={15}
+                  aria-hidden="true"
+                />
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+    <p id="catalog-empty" hidden>
+      No templates match. Try a different search or category.
+    </p>
+  </section>
+  <ChristmasBingoLink />
+  <section class="article">
+    <h2>More ways to play</h2>
+    <div class="related-links">
+      <a href={withBase('/blank-bingo-cards/')}
+        >Download blank handwriting cards ↗</a
+      >
       {
         [
+          'classroom-bingo',
           'educational-bingo',
           'holiday-bingo',
           'esl-bingo',
@@ -129,5 +111,199 @@ import ChristmasBingoLink from '../../components/ChristmasBingoLink.astro';
         ))
       }
     </div>
-  </section><AdSlot /></Layout
->
+  </section>
+  <AdSlot />
+</Layout>
+
+<script>
+  const controls = document.querySelector<HTMLElement>('.catalog-controls')!;
+  const search = document.querySelector<HTMLInputElement>('#catalog-search')!;
+  const filters = [
+    ...controls.querySelectorAll<HTMLButtonElement>('[data-catalog-filter]'),
+  ];
+  const cards = [
+    ...document.querySelectorAll<HTMLElement>('[data-catalog-card]'),
+  ];
+  const count = controls.querySelector('.catalog-count')!;
+  const empty = document.querySelector<HTMLElement>('#catalog-empty')!;
+  let filter = filters[0];
+  const update = () => {
+    const query = search.value.trim().toLowerCase();
+    let visible = 0;
+    for (const card of cards) {
+      card.hidden = !(
+        (filter === filters[0] ||
+          card.dataset.group === filter.dataset.catalogFilter) &&
+        card.dataset.search?.includes(query)
+      );
+      if (!card.hidden) visible++;
+    }
+    count.textContent = `${visible} ${visible === 1 ? 'template' : 'templates'}`;
+    empty.hidden = !!visible;
+  };
+  search.addEventListener('input', update);
+  search.addEventListener('search', update);
+  for (const button of filters) {
+    button.addEventListener('click', () => {
+      filter.setAttribute('aria-pressed', 'false');
+      filter = button;
+      filter.setAttribute('aria-pressed', 'true');
+      update();
+    });
+  }
+  controls.hidden = false;
+  update();
+</script>
+
+<style>
+  .catalog {
+    margin: 28px 0;
+  }
+  h1 {
+    margin: 0 0 18px;
+    font-size: clamp(30px, 5vw, 52px);
+    color: #233c31;
+  }
+  .catalog-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 530px;
+    padding: 0 13px;
+    border: 1px solid #a6b5a4;
+    border-radius: 10px;
+    color: #3d5446;
+    background: #fffef8;
+  }
+  .catalog-search:focus-within {
+    outline: 2px solid #52795f;
+  }
+  .catalog-search input {
+    min-width: 0;
+    width: 100%;
+    min-height: 46px;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    background: transparent;
+  }
+  .catalog-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 12px 0 0;
+  }
+  .catalog-groups button {
+    padding: 7px 11px;
+    min-height: 36px;
+    border: 1px solid #c7d3c3;
+    border-radius: 20px;
+    color: #294636;
+    background: #fbfcf5;
+    font: inherit;
+    cursor: pointer;
+  }
+  .catalog-groups [aria-pressed='true'] {
+    background: #294636;
+    border-color: #294636;
+    color: #fff;
+  }
+  .catalog-count {
+    margin: 10px 0;
+    color: #4b6253;
+  }
+  .catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .catalog-tile {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    position: relative;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid #d8dfd2;
+    color: #223c32;
+    background: #fffdf7;
+    text-decoration: none;
+  }
+  .catalog-tile:hover {
+    border-color: #78937e;
+  }
+  .catalog-thumbnail {
+    display: grid;
+    place-items: center;
+    min-height: 62px;
+    border-radius: 6px;
+    color: var(--tile-dark);
+    background-color: var(--tile-light);
+  }
+  .catalog-paper {
+    display: grid;
+    gap: 2px;
+    padding: 4px;
+    text-align: center;
+    font-size: 7px;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    background: #fffef8;
+    border-radius: 3px;
+    transform: rotate(-6deg);
+    box-shadow: 0 2px 6px #23463226;
+  }
+  .catalog-grid li:nth-child(even) .catalog-paper {
+    transform: rotate(6deg);
+  }
+  .catalog-mini-grid {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    font-size: 13px;
+    letter-spacing: normal;
+    border: 1px solid var(--tile-line);
+    background-image:
+      linear-gradient(90deg, var(--tile-line) 1px, transparent 1px),
+      linear-gradient(var(--tile-line) 1px, transparent 1px);
+    background-size: 12px 12px;
+    background-position: -1px -1px;
+  }
+  .catalog-name {
+    font-weight: 700;
+    padding-right: 15px;
+    line-height: 1.2;
+  }
+  .catalog-detail {
+    color: #465d4e;
+    font-size: 12px;
+    margin-top: auto;
+  }
+  .catalog-tile :global(.catalog-arrow) {
+    position: absolute;
+    right: 8px;
+    bottom: 24px;
+  }
+  @media (max-width: 640px) {
+    .catalog {
+      margin-top: 22px;
+    }
+    .catalog-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .catalog-groups {
+      gap: 5px;
+    }
+    .catalog-groups button {
+      min-height: 36px;
+      padding-inline: 8px;
+      font-size: 12px;
+    }
+  }
+</style>

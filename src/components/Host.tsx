@@ -7,7 +7,13 @@ import {
   Maximize,
   CheckCircle2,
 } from 'lucide-react';
-import { advance, newRound, checkCard, type Project } from '../lib/model';
+import {
+  advance,
+  newRound,
+  checkCard,
+  findCard,
+  type Project,
+} from '../lib/model';
 import { useProject, ProjectTools, CardView, Notice } from './shared';
 import { trackHostStart } from '../lib/analytics';
 export default function Host() {
@@ -33,26 +39,94 @@ export default function Host() {
     );
   return <HostSession project={p} setProject={setProject} save={save} />;
 }
-export function HostSession({
-  project: p,
-  setProject,
-  save,
-}: {
+type HostSessionProps = {
   project: Project;
   setProject: (p: Project) => void;
   save: string;
-}) {
+};
+export function HostSession(props: HostSessionProps) {
+  const { project } = props;
+  const Session =
+    project.mode === 'people' || project.mode === 'observed'
+      ? ManualHostSession
+      : CalledHostSession;
+  return <Session key={project.id} {...props} />;
+}
+
+function ManualHostSession({ project, setProject, save }: HostSessionProps) {
+  const [id, setId] = useState('');
+  const [card, setCard] = useState<ReturnType<typeof findCard>>();
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  return (
+    <section className="verify-panel">
+      <h2>{project.title}</h2>
+      <p>
+        {project.mode === 'people'
+          ? 'Check the names or signatures on the player’s card in person before confirming a line.'
+          : 'Check the marks on the player’s card against the events your group observed before confirming a line.'}
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            setCard(findCard(project, id));
+            setError('');
+          } catch (e) {
+            setCard(undefined);
+            setError((e as Error).message);
+          }
+        }}
+      >
+        <label htmlFor="manual-card-id">Full card ID</label>
+        <div className="verify-input">
+          <input
+            id="manual-card-id"
+            value={id}
+            placeholder={project.cards[0].id}
+            maxLength={30}
+            onChange={(e) => {
+              setId(e.target.value);
+              setCard(undefined);
+              setError('');
+            }}
+          />
+          <button className="button dark" type="submit">
+            Show card
+          </button>
+        </div>
+      </form>
+      {error && <Notice error>{error}</Notice>}
+      {card && (
+        <div className="verification-result">
+          <CardView project={project} card={card} />
+        </div>
+      )}
+      <div className="host-save">
+        <span>{save}</span>
+        <ProjectTools
+          project={project}
+          onImport={setProject}
+          onMessage={setMessage}
+        />
+      </div>
+      {message && <Notice>{message}</Notice>}
+    </section>
+  );
+}
+
+function CalledHostSession({ project: p, setProject, save }: HostSessionProps) {
   const [cardId, setCardId] = useState(''),
-    [checked, setChecked] = useState(''),
+    [checked, setChecked] = useState<{
+      round: Project['round'];
+      result: ReturnType<typeof checkCard>;
+    }>(),
     [error, setError] = useState(''),
     [message, setMessage] = useState('');
   const called = p.round.order.slice(0, p.round.cursor),
     words = new Map(p.words.map((w) => [w.id, w.text])),
     current = called.at(-1);
-  let result;
-  try {
-    if (checked) result = checkCard(p, checked);
-  } catch {}
+  const result = checked?.round === p.round ? checked.result : undefined;
   return (
     <>
       <div className="host-meta">
@@ -144,10 +218,9 @@ export function HostSession({
               e.preventDefault();
               setError('');
               try {
-                checkCard(p, cardId);
-                setChecked(cardId);
+                setChecked({ round: p.round, result: checkCard(p, cardId) });
               } catch (e) {
-                setChecked('');
+                setChecked(undefined);
                 setError((e as Error).message);
               }
             }}
@@ -158,7 +231,11 @@ export function HostSession({
                 id="card-id"
                 value={cardId}
                 placeholder={p.cards[0].id}
-                onChange={(e) => setCardId(e.target.value)}
+                onChange={(e) => {
+                  setCardId(e.target.value);
+                  setChecked(undefined);
+                  setError('');
+                }}
                 maxLength={30}
               />
               <button className="button dark" type="submit">
@@ -171,8 +248,9 @@ export function HostSession({
             <div className="verification-result">
               <Notice>
                 {result.complete.length
-                  ? `This card meets the current line rule (${result.complete.length} completed ${result.complete.length === 1 ? 'line' : 'lines'}).`
-                  : 'No completed line yet, based on the words called in this round.'}
+                  ? `Card ${result.card.id} has ${result.complete.length} completed ${result.complete.length === 1 ? 'line' : 'lines'}.`
+                  : `No completed line yet for card ${result.card.id}.`}{' '}
+                Round {p.round.number} · {p.round.cursor} words called.
               </Notice>
               <CardView
                 project={p}
@@ -205,7 +283,7 @@ export function HostSession({
                 )
               ) {
                 setProject(newRound(p));
-                setChecked('');
+                setChecked(undefined);
                 setMessage('New round started. Your card set is unchanged.');
               }
             }}
@@ -232,7 +310,7 @@ export function HostSession({
           project={p}
           onImport={(next) => {
             setProject(next);
-            setChecked('');
+            setChecked(undefined);
             setError('');
           }}
           onMessage={setMessage}

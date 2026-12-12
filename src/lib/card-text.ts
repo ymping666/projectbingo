@@ -16,6 +16,3 @@ export function longestWordEm(text: string): number {
     ) * 1.04
   );
 }
-export function needsWordBreak(text: string): boolean {
-  return text.split(/\s+/).some((word) => Array.from(word).length > 18);
-}

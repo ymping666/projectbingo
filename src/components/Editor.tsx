@@ -43,15 +43,32 @@ type EditorNotice = {
   area: 'generation' | 'download' | 'project';
   text: string;
   error?: boolean;
+  layoutError?: boolean;
 };
 
+function clearTemplateSelection() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('template')) return;
+  url.searchParams.delete('template');
+  url.searchParams.delete('preset');
+  history.replaceState(history.state, '', url);
+}
+
 export default function Editor({ initial }: { initial: Project }) {
-  const { project, setProject, setExample, isExample, ready, save } =
-    useProject(initial);
+  const {
+    project,
+    previousProject,
+    setProject,
+    setExample,
+    isExample,
+    ready,
+    save,
+  } = useProject(initial);
   const p = project!;
   const [draft, setDraft] = useState<Draft>(draftOf(initial)),
     [initialized, setInitialized] = useState(false),
     [index, setIndex] = useState(0),
+    [previewInput, setPreviewInput] = useState<string | null>(null),
     [notice, setNotice] = useState<EditorNotice | null>(null),
     [busy, setBusy] = useState(''),
     [progress, setProgress] = useState(0),
@@ -73,16 +90,20 @@ export default function Editor({ initial }: { initial: Project }) {
   useEffect(() => {
     if (!ready) return;
     const params = new URLSearchParams(location.search);
-    const template = templates.find((item) => item.id === params.get('template'));
+    const template = templates.find(
+      (item) => item.id === params.get('template'),
+    );
     if (template) selectTemplate(template, params.get('preset') || undefined);
     else setDraft(draftOf(p));
     setInitialized(true);
   }, [ready]);
   const imported = (next: Project) => {
     setProject(next);
+    clearTemplateSelection();
     setDraft(draftOf(next));
     draftEdited.current = false;
     setIndex(0);
+    setPreviewInput(null);
     setDownloadChoice(null);
   };
   let count = 0,
@@ -112,7 +133,8 @@ export default function Editor({ initial }: { initial: Project }) {
   function selectTemplate(template: Template, preset?: string) {
     if (operation.current) return false;
     if (
-      draftEdited.current && dirty &&
+      draftEdited.current &&
+      dirty &&
       !window.confirm('Replace your unsaved edits with this template?')
     )
       return false;
@@ -122,6 +144,7 @@ export default function Editor({ initial }: { initial: Project }) {
       setExample(example);
       setDraft(draftOf(example));
       setIndex(0);
+      setPreviewInput(null);
       setPreparedPdf(null);
     } else {
       setDraft(nextDraft);
@@ -132,20 +155,31 @@ export default function Editor({ initial }: { initial: Project }) {
     return true;
   }
   const keepExample = () => {
-    if (isExample) setProject(p);
+    if (isExample) {
+      setProject(p);
+      clearTemplateSelection();
+    }
   };
   const confirmNew = () =>
     isExample ||
     window.confirm(
-      `Create a new activity? This replaces “${p.title}” (${p.id}), creates new card IDs, and resets the calling round. Previously printed cards still belong to the old project. Save its JSON first to keep it.`,
+      `Create a new activity? “${p.title}” (${p.id}) will be kept as the previous activity. Save its JSON if you want to keep more than one previous activity.`,
     );
+  const cardIndex = Math.min(index, p.cards.length - 1);
+  function commitPreviewNumber() {
+    if (previewInput !== null && /^\d+$/.test(previewInput)) {
+      const number = Number(previewInput);
+      if (number >= 1 && number <= p.cards.length) setIndex(number - 1);
+    }
+    setPreviewInput(null);
+  }
   function createDraftSnapshot() {
     const next = generateFrom(draft);
     imported(next);
     track('generation_success', projectParameters(next));
     return next;
   }
-  async function make() {
+  async function make(showPreview = false) {
     if (operation.current || !ready) return;
     setNotice(null);
     try {
@@ -154,6 +188,8 @@ export default function Editor({ initial }: { initial: Project }) {
       setBusy('Generating cards');
       await new Promise((r) => setTimeout(r, 20));
       const next = createDraftSnapshot();
+      if (showPreview)
+        document.getElementById('card-preview')?.scrollIntoView();
       setNotice({
         area: 'generation',
         text: `Created ${next.cards.length} distinct card layouts. Project ${next.id}.`,
@@ -220,6 +256,7 @@ export default function Editor({ initial }: { initial: Project }) {
         exportType: pack ? 'game_pack' : 'cards',
       });
     } catch (e) {
+      const code = stage === 'download' ? 'download_error' : exportErrorCode(e);
       setNotice({
         area: 'download',
         text:
@@ -229,13 +266,13 @@ export default function Editor({ initial }: { initial: Project }) {
               ? e.message
               : 'Could not prepare the PDF. Try again.',
         error: true,
+        layoutError: code === 'text_overflow',
       });
       if (stage !== 'generation')
         track('export_error', {
           ...projectParameters(snapshot),
           exportType: pack ? 'game_pack' : 'cards',
-          errorCode:
-            stage === 'download' ? 'download_error' : exportErrorCode(e),
+          errorCode: code,
         });
     } finally {
       setBusy('');
@@ -295,12 +332,12 @@ export default function Editor({ initial }: { initial: Project }) {
               <legend>Alphabet preset</legend>
               <div className="segmented">
                 {activeTemplate.variants.map((v) => (
-                    <button
-                      key={v.id}
-                      onClick={() => selectTemplate(activeTemplate, v.id)}
-                    >
-                      {v.name}
-                    </button>
+                  <button
+                    key={v.id}
+                    onClick={() => selectTemplate(activeTemplate, v.id)}
+                  >
+                    {v.name}
+                  </button>
                 ))}
               </div>
             </fieldset>
@@ -426,7 +463,7 @@ export default function Editor({ initial }: { initial: Project }) {
             <span>Free space in the center</span>
             <span className="optional">Already marked</span>
           </label>
-          <div className="print-settings">
+          <div className="print-settings" id="print-setup">
             <div className="print-label">
               <Printer size={16} /> PRINT SETUP{' '}
               <span>Applies to this card set</span>
@@ -501,7 +538,9 @@ export default function Editor({ initial }: { initial: Project }) {
               ? 'Generating…'
               : dirty
                 ? 'Generate new card set'
-                : 'Generate cards'}
+                : isExample
+                  ? 'Generate cards'
+                  : 'Create a new card set'}
             <ArrowRight size={18} />
           </button>
           <p className="under-button">
@@ -538,8 +577,8 @@ export default function Editor({ initial }: { initial: Project }) {
           </span>
           {dirty && (
             <p>
-              Preview and current downloads belong to “{p.title}”.
-              Generate a new set to apply your edited words or template.
+              Preview and current downloads belong to “{p.title}”. Generate a
+              new set to apply your edited words or template.
             </p>
           )}
         </div>
@@ -554,16 +593,13 @@ export default function Editor({ initial }: { initial: Project }) {
             </span>
           </div>
           <div className="paper-stack">
-            <CardView
-              project={p}
-              card={p.cards[Math.min(index, p.cards.length - 1)]}
-            />
+            <CardView project={p} card={p.cards[cardIndex]} />
           </div>
           <div className="preview-pagination">
             <button
               aria-label="Previous card"
-              disabled={index === 0}
-              onClick={() => setIndex((i) => i - 1)}
+              disabled={cardIndex === 0}
+              onClick={() => setIndex(cardIndex - 1)}
             >
               <ChevronLeft size={18} />
             </button>
@@ -571,38 +607,31 @@ export default function Editor({ initial }: { initial: Project }) {
               Card{' '}
               <input
                 aria-label="Preview card number"
-                type="number"
-                min={1}
-                max={p.cards.length}
-                value={index + 1}
-                onChange={(e) =>
-                  setIndex(
-                    Math.max(
-                      0,
-                      Math.min(
-                        p.cards.length - 1,
-                        (Number(e.target.value) || 1) - 1,
-                      ),
-                    ),
-                  )
-                }
+                type="text"
+                inputMode="numeric"
+                value={previewInput ?? String(cardIndex + 1)}
+                onChange={(e) => setPreviewInput(e.target.value)}
+                onBlur={commitPreviewNumber}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                }}
               />{' '}
               of {p.cards.length}
             </label>
             <button
               aria-label="Next card"
-              disabled={index === p.cards.length - 1}
-              onClick={() => setIndex((i) => i + 1)}
+              disabled={cardIndex === p.cards.length - 1}
+              onClick={() => setIndex(cardIndex + 1)}
             >
               <ChevronRight size={18} />
             </button>
           </div>
         </div>
-        <div className="export-area">
+        <div className="export-area" id="card-downloads">
           {dirty && (
             <p className="draft-export-hint">
-              Choose the previewed set or create a new set from your edits
-              when you download.
+              Choose the previewed set or create a new set from your edits when
+              you download.
             </p>
           )}
           <div className="export-heading">
@@ -689,6 +718,11 @@ export default function Editor({ initial }: { initial: Project }) {
           {notice?.area === 'download' && (
             <>
               <Notice error={notice.error}>{notice.text}</Notice>
+              {notice.layoutError && (
+                <a className="text-button" href="#print-setup">
+                  Try fewer cards per page
+                </a>
+              )}
               {preparedPdf && (
                 <a
                   className="text-button"
@@ -707,7 +741,9 @@ export default function Editor({ initial }: { initial: Project }) {
         </div>
         <div className="local-bar">
           <ShieldCheck size={15} />
-          <span>{save || 'Saved when you generate, download, or host cards'}</span>
+          <span>
+            {save || 'Saved when you generate, download, or host cards'}
+          </span>
           <ProjectTools
             project={p}
             onImport={imported}
@@ -715,8 +751,57 @@ export default function Editor({ initial }: { initial: Project }) {
             onSave={keepExample}
             confirmImport={!isExample || dirty}
           />
+          {previousProject && previousProject.id !== p.id && (
+            <button
+              className="text-button"
+              disabled={!!busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    `Restore “${previousProject.title}” (${previousProject.id})? The current saved activity will take its place as the previous activity. Unsaved edits will be cleared.`,
+                  )
+                )
+                  return;
+                imported(previousProject);
+                setPreparedPdf(null);
+                setNotice({
+                  area: 'project',
+                  text: 'Previous activity restored with its original cards and calling round.',
+                });
+              }}
+            >
+              Restore previous activity
+            </button>
+          )}
         </div>
         {notice?.area === 'project' && <Notice>{notice.text}</Notice>}
+      </div>
+      <div className="mobile-card-action">
+        <span>
+          <strong>{dirty ? draft.title || 'Untitled Bingo' : p.title}</strong>
+          <small>
+            {dirty && !Number.isInteger(draft.count)
+              ? 'Draft'
+              : `${dirty ? draft.count : p.cards.length} cards`}
+          </small>
+        </span>
+        <button
+          className="button primary"
+          disabled={!!busy}
+          onClick={() => {
+            if (dirty) void make(true);
+            else {
+              document.getElementById('card-downloads')?.scrollIntoView();
+              pdf(true);
+            }
+          }}
+        >
+          {busy
+            ? 'Working…'
+            : dirty
+              ? 'Generate and preview'
+              : 'Download this set'}
+        </button>
       </div>
     </section>
   );

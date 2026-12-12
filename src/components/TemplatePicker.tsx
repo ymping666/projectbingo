@@ -9,31 +9,14 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { allPresets, type Template } from '../lib/templates';
-
-const groups = [
-  'All templates',
-  'Learning',
-  'Everyday',
-  'Celebrations',
-  'Activities',
-] as const;
-type Group = (typeof groups)[number];
-function groupOf(t: Template): Group {
-  if (t.category === 'Activities') return 'Activities';
-  if (t.category === 'Celebrations') return 'Celebrations';
-  if (
-    [
-      'Sight words',
-      'Phonics',
-      'Letters and numbers',
-      'Classroom vocabulary',
-    ].includes(t.category) ||
-    t.id === 'classroom-objects-bingo'
-  )
-    return 'Learning';
-  return 'Everyday';
-}
+import {
+  allPresets,
+  templateGroups as groups,
+  templateGroup as groupOf,
+  templateSearchText,
+  type Template,
+  type TemplateGroup as Group,
+} from '../lib/templates';
 
 export default function TemplatePicker({
   value,
@@ -65,9 +48,7 @@ export default function TemplatePicker({
   const filtered = allPresets.filter(
     (t) =>
       (group === 'All templates' || groupOf(t) === group) &&
-      `${t.name} ${t.category} ${t.description}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      templateSearchText(t).includes(query.trim().toLowerCase()),
   );
   function choose(template?: Template) {
     onChange(template);

@@ -41,7 +41,9 @@ it('keeps generated new-template cards through calls and JSON restoration', () =
     const restored = parseProject(JSON.stringify(next));
     expect(restored.cards).toEqual(p.cards);
     expect(restored.round.cursor).toBe(1);
-    expect(checkCard(restored, restored.cards[0].id)).toBeDefined();
+    if (t.mode && t.mode !== 'called')
+      expect(() => checkCard(restored, restored.cards[0].id)).toThrow('manually');
+    else expect(checkCard(restored, restored.cards[0].id)).toBeDefined();
   }
 });
 it('creates independent real blank PDFs for both grids, papers and FREE options', async () => {

@@ -24,7 +24,7 @@ export default function Caller() {
       if (raw) {
         const c = parseCaller(raw);
         setSession(c);
-        setText(c.order.join('\n'));
+        setText(c.words.join('\n'));
       }
       const imported = localStorage.getItem(PROJECT_KEY);
       if (imported) setProject(parseProject(imported));
@@ -78,9 +78,10 @@ export default function Caller() {
       {project ? (
         <>
           <Notice>
-            This imported project runs here with full card checking. The card
-            maker’s saved project is unchanged. Observed and people activities
-            still require manual confirmation.
+            {project.mode && project.mode !== 'called'
+              ? 'Use the printed card to confirm a line in person.'
+              : 'Call words and verify cards from this imported activity.'}{' '}
+            This copy is saved separately from the card maker.
           </Notice>
           <HostSession
             project={project}
@@ -143,7 +144,7 @@ export default function Caller() {
                     'Restart this pool? Calls will clear and the order will be reshuffled.',
                   )
                 ) {
-                  setSession(startCaller(session.order.join('\n')));
+                  setSession(startCaller(session.words.join('\n')));
                   track('caller_start');
                 }
               }}
@@ -174,10 +175,10 @@ export default function Caller() {
       {message && <p role="status">{message}</p>}
       <h2>Have a Bingo Card Kit project?</h2>
       <p>
-        Import its JSON to load the exact pool, card layouts and saved calls for
-        full hosting and checking here. Import is local and stored separately
-        from your card-maker project. This does not reconstruct cards from a
-        PDF.
+        Import its JSON to load the exact pool, card layouts and saved calls.
+        Called-word games support automatic checking. For observation and people
+        games, use the printed card to confirm a line in person. This caller
+        keeps a separate local copy of the imported project.
       </p>
       {!project && (
         <ProjectTools

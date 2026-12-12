@@ -165,12 +165,17 @@ export function lines(size: number): number[][] {
     Array.from({ length: size }, (_, i) => (i + 1) * (size - 1)),
   ];
 }
-export function checkCard(p: Project, id: string) {
+export function findCard(p: Project, id: string) {
   const card = p.cards.find((c) => c.id === id.trim().toUpperCase());
   assert(
     card,
     `Card not found in this project. Enter a full ID such as ${p.cards[0].id}.`,
   );
+  return card;
+}
+export function checkCard(p: Project, id: string) {
+  assert(!p.mode || p.mode === 'called', 'Confirm this activity’s lines manually.');
+  const card = findCard(p, id);
   const called = new Set(p.round.order.slice(0, p.round.cursor));
   const hits = card.cells.map((c) => c.kind === 'free' || called.has(c.wordId));
   const complete = lines(p.size).filter((line) => line.every((i) => hits[i]));

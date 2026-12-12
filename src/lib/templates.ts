@@ -216,6 +216,16 @@ export const templates: Template[] = [
 export { activityPresets };
 export const allPresets = [...templates, ...activityPresets];
 export const food = templates[0];
+export const templateGroups = ['All templates', 'Learning', 'Everyday', 'Celebrations', 'Activities'] as const;
+export type TemplateGroup = (typeof templateGroups)[number];
+export function templateGroup(t: Template): TemplateGroup {
+  if (t.category === 'Activities' || t.category === 'Celebrations') return t.category;
+  return ['Sight words', 'Phonics', 'Letters and numbers', 'Classroom vocabulary'].includes(t.category) ||
+    t.id === 'classroom-objects-bingo' ? 'Learning' : 'Everyday';
+}
+export const templateSearchText = (template: Template) =>
+  `${template.name} ${template.category} ${template.description}`.toLowerCase();
+
 export function templateDraft(t: Template, variant?: string) {
   const preset = t.variants?.find((v) => v.id === variant) || t.variants?.[0];
   return {

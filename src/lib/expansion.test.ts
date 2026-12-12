@@ -69,6 +69,10 @@ it('calls 30 words once, undoes in order, restores and reshuffles only on restar
   expect(c.order[c.cursor - 1]).toBe(first);
   c = parseCaller(JSON.stringify(c));
   expect(c.order).toEqual(order);
+  expect(c.words).toEqual(words);
+  expect(parseCaller(JSON.stringify({ order: ['z', 'b', 'a'], cursor: 1 })))
+    .toEqual({ words: ['a', 'b', 'z'], order: ['z', 'b', 'a'], cursor: 1 });
+  expect(() => parseCaller(JSON.stringify({ words: ['a', 'a'], order: ['a', 'b'], cursor: 0 }))).toThrow();
   for (let i = 0; i < 40; i++) c = moveCaller(c, 1);
   expect(c.cursor).toBe(30);
   expect(new Set(c.order.slice(0, c.cursor)).size).toBe(30);

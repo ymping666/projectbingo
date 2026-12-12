@@ -9,7 +9,7 @@ import {
 import { Download, Upload, Check, AlertCircle } from 'lucide-react';
 import { config } from '../lib/config';
 import { track, projectParameters } from '../lib/analytics';
-import { longestWordEm, needsWordBreak } from '../lib/card-text';
+import { longestWordEm } from '../lib/card-text';
 import { BrandMark, BingoHeading } from './BrandMark';
 import { cardStyle } from '../lib/card-art';
 export function download(data: BlobPart, name: string, type: string) {
@@ -32,8 +32,10 @@ export function triggerDownload(url: string, name: string) {
     a.remove();
   }
 }
+const PREVIOUS_PROJECT_KEY = `${STORAGE_KEY}:previous`;
 export function useProject(initial?: Project) {
   const [project, setP] = useState<Project | undefined>(initial),
+    [previousProject, setPreviousProject] = useState<Project>(),
     [ready, setReady] = useState(false),
     [save, setSave] = useState(''),
     [isExample, setIsExample] = useState(true);
@@ -50,10 +52,21 @@ export function useProject(initial?: Project) {
         `Local restore unavailable: ${(e as Error).message} Download JSON to keep your work.`,
       );
     }
+    try {
+      const previous = localStorage.getItem(PREVIOUS_PROJECT_KEY);
+      if (previous) setPreviousProject(parseProject(previous));
+    } catch {
+      // An unreadable backup does not prevent the current project from loading.
+    }
     setReady(true);
   }, []);
   useEffect(() => {
     const listener = (e: StorageEvent) => {
+      if (e.key === PREVIOUS_PROJECT_KEY) {
+        try {
+          setPreviousProject(e.newValue ? parseProject(e.newValue) : undefined);
+        } catch {}
+      }
       if (e.key === STORAGE_KEY && e.newValue) {
         try {
           setP(parseProject(e.newValue));
@@ -70,16 +83,28 @@ export function useProject(initial?: Project) {
     return () => window.removeEventListener('storage', listener);
   }, []);
   const setProject = (p: Project) => {
+    const replaced = !isExample && project?.id !== p.id ? project : undefined;
+    if (replaced) setPreviousProject(replaced);
     setP(p);
     setIsExample(false);
     try {
+      if (replaced)
+        localStorage.setItem(PREVIOUS_PROJECT_KEY, JSON.stringify(replaced));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
       setSave('Saved on this browser');
     } catch {
       setSave('Local saving failed. Download project JSON to keep your work.');
     }
   };
-  return { project, setProject, setExample: setP, isExample, ready, save };
+  return {
+    project,
+    previousProject,
+    setProject,
+    setExample: setP,
+    isExample,
+    ready,
+    save,
+  };
 }
 export function ProjectTools({
   project,
@@ -202,7 +227,7 @@ export function CardView({
               </span>
             ) : (
               <span
-                className={`cell-word ${needsWordBreak(words.get(c.wordId)!) ? 'break-long' : ''}`}
+                className="cell-word"
                 style={
                   {
                     '--word-em': longestWordEm(words.get(c.wordId)!),

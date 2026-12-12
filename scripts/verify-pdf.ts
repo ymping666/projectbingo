@@ -122,6 +122,22 @@ for (const paper of ['A4', 'Letter'] as const) {
   assert(pdf.getPageCount() > 15, 'Expected caller list and rules after 15 player pages');
   assert(Math.abs(pdf.getPage(0).getWidth() - (paper === 'A4' ? 595.28 : 612)) < 0.01);
 }
+const music = allPresets.find((template) => template.id === 'music-bingo')!;
+const musicProject = generate(templateDraft(music), {
+  paper: 'A4', perPage: 2, theme: 'ink',
+});
+const longestSong = musicProject.words.find((word) => word.text === 'I Wanna Dance with Somebody')!;
+assert(musicProject.cards.some(({ cells }) => cells.some((cell) => cell.kind === 'word' && cell.wordId === longestSong.id)));
+for (const paper of ['A4', 'Letter'] as const) {
+  for (const perPage of [1, 2, 4] as const) {
+    const project = { ...musicProject, print: { ...musicProject.print, paper, perPage } };
+    const exported = await exportPdf(project, true, font);
+    const pdf = await PDFDocument.load(exported.bytes);
+    assert.equal(exported.cardPages, Math.ceil(40 / perPage));
+    assert.equal(pdf.getSubject(), `Project ${musicProject.id} • 40 cards`);
+  }
+}
+console.log('Music Bingo: one 40-card project exports in all six paper and layout combinations.');
 // Exercise every preset's artwork through the real exporter, including image paths,
 // names to write for icebreakers, and the widest four-up header arrangement.
 await mkdir('output/pdf/themes', { recursive: true });

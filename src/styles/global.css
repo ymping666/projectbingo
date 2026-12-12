@@ -583,9 +583,6 @@ details select {
   );
   line-height: 1.25;
   word-break: normal;
-  overflow-wrap: normal;
-}
-.cell-word.break-long {
   overflow-wrap: anywhere;
 }
 .snapshot-banner {
@@ -1066,50 +1063,6 @@ details select {
 .page-intro p {
   margin: 0;
 }
-.template-directory {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 22px;
-}
-.directory-card {
-  padding: 25px;
-  border: 1px solid #dfe4d6;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-}
-.directory-card:hover {
-  text-decoration: none;
-  border-color: #9eac90;
-}
-.directory-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 26px;
-}
-.directory-top .small-pill {
-  font-size: 8px;
-  letter-spacing: 0.6px;
-  background: #ffffff70;
-}
-.directory-card h2 {
-  font-size: 23px;
-  margin-bottom: 9px;
-}
-.directory-card p {
-  font-size: 13px;
-  flex: 1;
-}
-.directory-bottom {
-  border-top: 1px solid #889c6225;
-  padding-top: 16px;
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  color: #748267;
-  gap: 15px;
-}
 .breadcrumbs {
   display: flex;
   gap: 10px;
@@ -1572,9 +1525,6 @@ details select {
   .template-tile {
     padding: 20px;
   }
-  .template-directory {
-    grid-template-columns: repeat(2, 1fr);
-  }
   .template-detail {
     gap: 45px;
   }
@@ -1602,7 +1552,71 @@ details select {
 .editor-body .preview-jump {
   display: none;
 }
+.mobile-card-action {
+  display: none;
+}
+.conference-game {
+  margin: 24px 0;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid #dce5d6;
+  border-radius: 14px;
+  background: #f5f8ee;
+  max-width: 500px;
+}
+.conference-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 14px 0;
+}
+.conference-board > * {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 72px;
+  padding: 5px;
+  background: #fffdf8;
+  color: #233c31;
+  border: 1px solid #9ab29e;
+  border-radius: 7px;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.conference-board > button { cursor: pointer; }
+.conference-board > span, .conference-board [aria-pressed='true'] {
+  background: #dce8bd;
+  border: 2px solid #385441;
+  font-weight: 700;
+}
 @media (max-width: 640px) {
+  .mobile-card-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: fixed;
+    z-index: 25;
+    inset: auto 0 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: #f9faf3;
+    border-top: 1px solid #d9e3d5;
+    box-shadow: 0 -6px 24px #25463318;
+  }
+  .mobile-card-action > span { min-width: 0; }
+  .mobile-card-action strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #233c31;
+  }
+  .mobile-card-action small { display: block; }
+  .mobile-card-action .button { flex: none; min-height: 44px; }
+  body:has(.workspace) { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  body:has(.mobile-card-action) .feedback-launcher { display: none; }
+  body:has(textarea:focus, input:is([type='text'], [type='number'], [type='search']):focus) .mobile-card-action {
+    display: none;
+  }
   html {
     font-size: 14px;
   }
@@ -1837,19 +1851,6 @@ details select {
   .page-intro p {
     font-size: 13px;
   }
-  .template-directory {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .directory-card {
-    padding: 24px;
-  }
-  .directory-top {
-    margin-bottom: 20px;
-  }
-  .directory-card h2 {
-    font-size: 25px;
-  }
   .template-detail {
     grid-template-columns: 1fr;
     gap: 30px;
@@ -2045,27 +2046,6 @@ details select {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-}
-.directory-preview {
-  max-width: 260px;
-  margin: 16px auto;
-  pointer-events: none;
-}
-.directory-preview .bingo-card {
-  padding: 12px 6px;
-  box-shadow: none;
-}
-.directory-preview .bingo-card h3 {
-  font-size: 15px;
-}
-.directory-preview .card-footer {
-  font-size: 8px;
-}
-.directory-category {
-  margin: 40px 0 20px;
-}
-.directory-card h3 {
-  font-size: 24px;
 }
 .intro h1 {
   font-size: clamp(36px, 4.5vw, 66px);

@@ -93,6 +93,7 @@ function fit(
   width: number,
   height: number,
   max = 17,
+  compactCell = false,
 ) {
   for (let size = max; size >= 10; size -= 0.5) {
     const lines = wrapText(text, font, size, width, false);
@@ -100,10 +101,14 @@ function fit(
       lines.every((line) => font.widthOfTextAtSize(line, size) <= width) &&
       lines.length * size * 1.2 <= height
     )
-      return { lines, size };
+      return { lines, size, leading: 1.2 };
   }
-  const lines = wrapText(text, font, 10, width, true);
-  if (lines.length * 12 <= height) return { lines, size: 10 };
+  // Compact cells can use a narrower inset and tighter line spacing while
+  // keeping the same 10 pt minimum and the full title or phrase.
+  const leading = compactCell ? 1.1 : 1.2;
+  const lines = wrapText(text, font, 10, width + (compactCell ? 5 : 0), true);
+  if (lines.length * 10 * leading <= height + (compactCell ? 2 : 0))
+    return { lines, size: 10, leading };
   throw new Error(
     `“${text}” will not fit at 10 pt. Shorten this text or choose fewer cards per page.`,
   );
@@ -118,13 +123,14 @@ function centered(
   height: number,
   max = 17,
   inset = 12,
+  compactCell = false,
 ) {
-  const { lines, size } = fit(text, font, width - inset, height - 6, max);
-  const start = y + height / 2 + (lines.length - 1) * size * 0.6 - size * 0.35;
+  const { lines, size, leading } = fit(text, font, width - inset, height - 6, max, compactCell);
+  const start = y + height / 2 + (lines.length - 1) * size * leading / 2 - size * 0.35;
   lines.forEach((line, i) =>
     page.drawText(line, {
       x: x + (width - font.widthOfTextAtSize(line, size)) / 2,
-      y: start - i * size * 1.2,
+      y: start - i * size * leading,
       size,
       font,
       color: ink,
@@ -191,6 +197,15 @@ export async function exportPdf(
   const areaW = (pw - margin * 2 - gap * (cols - 1)) / cols,
     areaH = (ph - margin * 2 - 16 - gap * (rows - 1)) / rows;
   const side = Math.min(areaW, areaH - cardAllowance);
+  const cell = side / p.size;
+  const people = p.mode === 'people';
+  // Check the used words before rendering any player page. A compatible
+  // layout can then be retried on the same project, with its existing IDs.
+  const cardWords = new Set(
+    p.cards.flatMap(({ cells }) => cells.flatMap((c) => c.kind === 'word' ? [c.wordId] : [])),
+  );
+  for (const id of cardWords)
+    fit(wordMap.get(id)!, font, cell - 8, cell * (people ? 0.68 : 1) - 6, p.size === 3 ? 19 : 16, true);
   const { palette } = cardStyle(p.print.theme, p.templateId);
   const accent = pdfColor(palette.light);
   let page: PDFPage | undefined;
@@ -211,8 +226,7 @@ export async function exportPdf(
     drawCardFrame(page!, x, top, side, p.print.theme, p.templateId);
     centered(page!, font, p.title, x + 8, top - 32, side - 16, 32, 16);
     drawCardHeading(page!, font, x, top, side, p.print.theme, p.templateId);
-    const cell = side / p.size,
-      gridTop = top - cardHeader;
+    const gridTop = top - cardHeader;
     for (let j = 0; j < p.size ** 2; j++) {
       const c = p.cards[i].cells[j],
         cx = x + (j % p.size) * cell,
@@ -226,7 +240,7 @@ export async function exportPdf(
         borderColor: pdfColor(palette.line),
         borderWidth: 0.6,
       });
-      const people = p.mode === 'people' && c.kind !== 'free';
+      const nameLine = people && c.kind !== 'free';
       if (c.kind === 'free') {
         const mark = Math.min(44, cell * 0.52);
         drawBrandMark(
@@ -242,13 +256,14 @@ export async function exportPdf(
           font,
           wordMap.get(c.wordId)!,
           cx,
-          cy + (people ? cell * 0.32 : 0),
+          cy + (nameLine ? cell * 0.32 : 0),
           cell,
-          people ? cell * 0.68 : cell,
+          nameLine ? cell * 0.68 : cell,
           p.size === 3 ? 19 : 16,
           8,
+          true,
         );
-      if (people) {
+      if (nameLine) {
         page!.drawLine({
           start: { x: cx + 9, y: cy + cell * 0.16 },
           end: { x: cx + cell - 9, y: cy + cell * 0.16 },

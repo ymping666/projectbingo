@@ -5,6 +5,9 @@ import { classroomDownloadEvents } from './food-classroom';
 export type AnalyticsEvent =
   | (typeof classroomDownloadEvents)[keyof typeof classroomDownloadEvents]
   | 'caller_start'
+  | 'conference_share'
+  | 'conference_share_visit'
+  | 'conference_two_marks'
   | 'sample_download'
   | 'template_used'
   | 'generation_success'
@@ -20,11 +23,15 @@ export type EventInput = {
   perPage?: unknown;
   exportType?: unknown;
   errorCode?: unknown;
+  source?: unknown;
 };
 export type SafePayload = Record<string, string | number | boolean>;
 const events = new Set<AnalyticsEvent>([
   ...Object.values(classroomDownloadEvents),
   'caller_start',
+  'conference_share',
+  'conference_share_visit',
+  'conference_two_marks',
   'sample_download',
   'template_used',
   'generation_success',
@@ -69,6 +76,7 @@ export function safeParameters(input: EventInput = {}): SafePayload {
     result.export_type = input.exportType as string;
   if (typeof input.errorCode === 'string' && errors.has(input.errorCode))
     result.error_code = input.errorCode;
+  if (input.source === 'conference-share') result.source = input.source;
   return result;
 }
 export function safePageLocation(pathname: string) {

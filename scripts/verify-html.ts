@@ -90,6 +90,10 @@ const holidayHtml = await readFile(`${directory}/holiday-bingo/index.html`, 'utf
 assert(holidayHtml.includes('Free Printable Holiday Bingo Cards'));
 assert(holidayHtml.includes('Christmas, winter and New Year’s Eve Bingo</h2>'));
 assert(holidayHtml.includes(`href="${base}templates/${christmasMusicId}/"`));
+const catalogHtml = await readFile(`${directory}/templates/index.html`, 'utf8');
+assert(catalogHtml.includes('aria-label="Search templates"'));
+assert.equal([...catalogHtml.matchAll(/\sdata-catalog-card\b/g)].length, templates.length);
+assert(!catalogHtml.includes('class="bingo-grid"'));
 for (const t of templates) {
   const html = await readFile(
     `${directory}/templates/${t.id}/index.html`,
