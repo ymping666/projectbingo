@@ -73,11 +73,11 @@ it('retains a permitted download click during tag load and emits it after the pa
   const eventCalls = () => w.dataLayer.map((args) => Array.from(args))
     .filter(([type]) => type === 'event');
 
-  a.track('sample_download', { templateId: 'christmas-music-bingo', paper: 'Letter' });
+  a.track('classroom_pack_download', { templateId: 'christmas-music-bingo', paper: 'Letter' });
   expect(eventCalls()).toHaveLength(0);
   script.dispatchEvent(new Event('load'));
   expect(await loading).toBe(true);
-  expect(eventCalls().map(([, name]) => name)).toEqual(['page_view', 'sample_download']);
+  expect(eventCalls().map(([, name]) => name)).toEqual(['page_view', 'classroom_pack_download']);
   expect(eventCalls()[1][2]).toMatchObject({
     template_id: 'christmas-music-bingo',
     paper: 'Letter',

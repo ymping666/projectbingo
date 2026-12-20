@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { publicPaths } from '../src/lib/routes';
 import { templates } from '../src/lib/templates';
 import { christmasMusicId } from '../src/lib/christmas-music';
-import { christmasPackFilename, featuredIds, sampleFilename } from '../src/lib/samples';
+import { packFor, packFilename, featuredIds, sampleFilename } from '../src/lib/samples';
 import {
   classroomDownloadEvents,
   classroomFilename,
@@ -83,9 +83,23 @@ async function inspect(dir: string) {
   }
 }
 await inspect(directory);
+if (indexable) {
+  const headers = (await readFile('dist/_headers', 'utf8')).replaceAll('\r', '');
+  for (const file of await readdir('dist/samples')) {
+    if (!file.endsWith('.pdf')) continue;
+    const url = `${origin}/samples/${file}`;
+    const canonical = file.startsWith(`bingo-card-kit-${christmasMusicId}-`)
+      ? `${origin}/templates/${christmasMusicId}/` : url;
+    assert.equal(headers.split(`\n${url}\n  Link: <${canonical}>; rel="canonical"`).length, 2, file);
+  }
+}
 const homeHtml = await readFile(`${directory}/index.html`, 'utf8');
 const printOptions = homeHtml.match(/<nav[^>]*aria-label="Ready-to-print options"[^>]*>(.*?)<\/nav>/s)?.[1];
 assert(printOptions?.includes(`href="${base}holiday-bingo/"`));
+for (const id of ['christmas-bingo', christmasMusicId, 'winter-bingo', 'new-years-eve-bingo']) {
+  assert(homeHtml.includes(`href="${base}templates/${id}/"`));
+  assert.equal(homeHtml.split(`data-classroom-template="${id}"`).length, 3);
+}
 const holidayHtml = await readFile(`${directory}/holiday-bingo/index.html`, 'utf8');
 assert(holidayHtml.includes('Free Printable Holiday Bingo Cards'));
 assert(holidayHtml.includes('Christmas, winter and New Year’s Eve Bingo</h2>'));
@@ -102,10 +116,10 @@ for (const t of templates) {
   if (t.id === foodClassroomTemplate) {
     assert(html.includes('Free ESL Food Bingo PDF – 24 Cards'));
     assert(html.includes('Print 24 different 3×3 Bingo cards for 16 food words'));
-  } else if (t.id === 'christmas-bingo') {
-    assert(html.includes('Free Christmas Bingo PDF – 30 Printable Cards'));
+  } else if (packFor(t.id)) {
+    assert(html.includes(`Free ${packFor(t.id)!.title} PDF – 30 Printable Cards`));
     for (const paper of classroomPapers) {
-      assert(html.includes(`href="${base}samples/${christmasPackFilename(paper.id)}" download data-classroom-download="pack" data-classroom-paper="${paper.id}" data-classroom-template="christmas-bingo"`));
+      assert(html.includes(`href="${base}samples/${packFilename(t.id, paper.id)}" download data-classroom-download="pack" data-classroom-paper="${paper.id}" data-classroom-template="${t.id}"`));
     }
   } else {
     assert(html.includes(t.description));
@@ -119,8 +133,8 @@ for (const t of templates) {
     assert(html.includes('Free Printable Christmas Music Bingo Cards'));
     assert(html.includes('How to play Christmas Music Bingo'));
     assert.equal(html.includes('"@type":"BreadcrumbList"'), indexable);
-    assert(html.includes('data-sample-paper="A4"'));
-    assert(html.includes('data-sample-paper="Letter"'));
+    assert(html.includes('data-classroom-paper="A4"'));
+    assert(html.includes('data-classroom-paper="Letter"'));
     assert(html.includes(`${base}samples/${sampleFilename(`${t.id}-letter`)}`));
   }
   if (t.id === foodClassroomTemplate) {
@@ -135,7 +149,7 @@ for (const t of templates) {
         );
       }
     }
-  } else if (t.id !== 'christmas-bingo') {
+  } else if (!packFor(t.id) && t.id !== christmasMusicId) {
     assert(!html.includes('data-classroom-download='), t.id);
   }
 }

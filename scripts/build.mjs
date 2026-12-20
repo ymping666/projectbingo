@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadEnv } from 'vite';
 // Public deployment values only; never put tokens or credentials in this file.
 const analyticsDefaults = JSON.parse(
@@ -57,5 +57,18 @@ if (
       "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com",
     );
   writeFileSync('dist/_headers', headers);
+}
+// Keep distinct printables separate. The two music PDFs already declare
+// their landing page in public/_headers. Never emit production rules in preview.
+if (result.status === 0 && !preview && env.INDEXABLE_BUILD === 'true') {
+  const existing = readFileSync('dist/_headers', 'utf8');
+  const rules = [];
+  for (const file of readdirSync('dist/samples').sort()) {
+    if (!file.endsWith('.pdf')) continue;
+    if (!/^[a-z0-9-]+\.pdf$/.test(file)) throw new Error('Invalid sample filename');
+    const url = `${env.PUBLIC_SITE_URL}/samples/${file}`;
+    if (!existing.includes(url)) rules.push(`${url}\n  Link: <${url}>; rel="canonical"\n`);
+  }
+  appendFileSync('dist/_headers', '\n' + rules.join('\n'));
 }
 process.exit(result.status ?? 1);

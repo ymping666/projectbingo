@@ -54,16 +54,24 @@ export function sampleProject(t: Template, variant?: string, paper: Print['paper
 }
 export const sampleFilename = (id: string) => `bingo-card-kit-${id}-sample.pdf`;
 
-export const christmasPackCardCount = 30;
-export function christmasPackProject(t: Template, paper: Print['paper']) {
+export const seasonalPacks = [
+  { id: 'christmas-bingo', title: 'Christmas Bingo', seed: 2512, projectId: 'DEC25030' },
+  { id: 'winter-bingo', title: 'Winter Bingo', seed: 1201, projectId: 'DEC21030' },
+  { id: 'new-years-eve-bingo', title: 'New Year’s Eve Bingo', seed: 3112, projectId: 'DEC31030' },
+] as const;
+export const packFor = (id: string) => seasonalPacks.find(pack => pack.id === id);
+export const packCardCount = 30;
+export function packProject(t: Template, paper: Print['paper']) {
+  const pack = packFor(t.id);
+  if (!pack) throw new Error('Unknown seasonal pack');
   const project = generate(
-    { ...templateDraft(t), title: 'Christmas Bingo', count: christmasPackCardCount },
+    { ...templateDraft(t), title: pack.title, count: packCardCount },
     { paper, perPage: 2, theme: 'ink' },
-    sampleRandom(2512),
-    'DEC25030',
+    sampleRandom(pack.seed),
+    pack.projectId,
   );
-  project.createdAt = '2026-12-12T00:00:00.000Z';
+  project.createdAt = t.id === 'christmas-bingo' ? '2026-12-12T00:00:00.000Z' : '2026-12-20T00:00:00.000Z';
   return project;
 }
-export const christmasPackFilename = (paper: Print['paper']) =>
-  `bingo-card-kit-christmas-bingo-30-cards-${paper.toLowerCase()}.pdf`;
+export const packFilename = (id: string, paper: Print['paper']) =>
+  `bingo-card-kit-${id}-${packCardCount}-cards-${paper.toLowerCase()}.pdf`;

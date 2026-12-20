@@ -20,6 +20,8 @@ export default function BlankCards() {
     setOptions(selected);
     setBusy(true);
     setMessage('');
+    const parameters = { size, paper: selected.paper, count: 1, perPage: 1, exportType: 'blank' };
+    track('export_attempt', parameters);
     try {
       const { blankPdf } = await import('../lib/blank');
       const bytes = await blankPdf(selected);
@@ -28,20 +30,14 @@ export default function BlankCards() {
         `bingo-card-kit-blank-${size}x${size}-${selected.paper}-${selected.free ? 'free' : 'no-free'}.pdf`,
         'application/pdf',
       );
-      track('export_success', {
-        size,
-        paper: selected.paper,
-        count: 1,
-        perPage: 1,
-        exportType: 'blank',
-      });
+      track('export_success', parameters);
       setMessage(
         'Blank PDF ready. One card per sheet. Print at Actual size / 100%.',
       );
     } catch {
       setMessage('The blank PDF could not download. Please try again.');
       track('export_error', {
-        exportType: 'blank',
+        ...parameters,
         errorCode: 'export_failed',
       });
     } finally {

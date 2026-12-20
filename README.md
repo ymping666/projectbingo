@@ -65,3 +65,9 @@ For the template funnel, use the event-scoped GA4 custom dimension **Landing pag
 Run `npm run samples:food` to rebuild the fixed A4 and US Letter Food Vocabulary Classroom Pack and its three separate activity PDFs. Both sizes use the same word list, pictures and Bingo layouts. The OpenMoji artwork attribution is in the source asset folder and on the PDF picture sheets. For the pack pilot, compare `classroom_pack_download` against `classroom_bingo_download`, `classroom_flashcards_download` and `classroom_matching_download` in GA4. Each measures a download-link click.
 
 Blank sheets use a separate PDF model, never the project word pool or activity storage. Alphabet presets are separate cases on one template page. Cloudflare platform statistics are separate from GA4 preferences; Privacy describes both, without assuming beacon injection or receipt is uniform across responses.
+
+### Printable packs and download measurement
+
+The production zone uses Cloudflare Always Use HTTPS. Verify HTTP 301 responses retain paths and query strings. The build adds canonical Link headers for distinct HTTPS printables in dist/_headers, preserving explicit Christmas Music rules. Rebuild after adding files. Run npm run samples -- winter-bingo or npm run samples -- new-years-eve-bingo to regenerate a sample and both 30-card packs.
+
+An export_attempt starts after the user chooses a set and confirms any replacement. A generation_error can occur on its own or during that attempt, before PDF rendering. export_error covers rendering and download initiation. export_success records a download trigger only. export_save_click can follow either success or an automatic download error. Count sessions separately to avoid double counting. Static full packs, including the 12-card Christmas Music downloads previously counted as samples, use classroom_pack_download. Filter by template_id, paper and page path. No event confirms a completed save or print.

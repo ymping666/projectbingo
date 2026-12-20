@@ -10,6 +10,9 @@ export type AnalyticsEvent =
   | 'conference_two_marks'
   | 'sample_download'
   | 'template_used'
+  | 'generation_error'
+  | 'export_attempt'
+  | 'export_save_click'
   | 'generation_success'
   | 'export_success'
   | 'export_error'
@@ -34,6 +37,9 @@ const events = new Set<AnalyticsEvent>([
   'conference_two_marks',
   'sample_download',
   'template_used',
+  'generation_error',
+  'export_attempt',
+  'export_save_click',
   'generation_success',
   'export_success',
   'export_error',

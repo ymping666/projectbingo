@@ -1,9 +1,19 @@
 ---
 import { withBase } from '../lib/url';
+import { packCardCount, packFilename, seasonalPacks, sampleFilename } from '../lib/samples';
+import { christmasMusicId, christmasMusicCardCount } from '../lib/christmas-music';
+import { classroomPapers } from '../lib/food-classroom';
+import { Trees, Music2, Snowflake, PartyPopper } from 'lucide-react';
 import Layout from '../layouts/Layout.astro';
 import Editor from '../components/Editor';
 import { generate } from '../lib/model';
 import { food, templates, templateDraft } from '../lib/templates';
+const packs = [
+  { ...seasonalPacks[0], Icon: Trees },
+  { id: christmasMusicId, title: 'Christmas Music Bingo', Icon: Music2 },
+  { ...seasonalPacks[1], Icon: Snowflake },
+  { ...seasonalPacks[2], Icon: PartyPopper },
+];
 const initial = generate(templateDraft(food), {
   paper: 'A4',
   perPage: 2,
@@ -20,18 +30,40 @@ const initial = generate(templateDraft(food), {
         Free Printable<br />
         <em>Bingo Card Generator</em>
       </h1><p>
-        Make Bingo cards from your own words, print them as a PDF, and host
-        the same game online.
+        <a class="make-link" href="#make-cards">Make your own cards</a>, print a PDF and host the game online.
       </p>
       <nav class="quick-print" aria-label="Ready-to-print options">
-        <a href={withBase('/blank-bingo-cards/')}>Print blank Bingo cards</a>
+        <a href={withBase('/blank-bingo-cards/')}>Blank cards</a>
         <a href={withBase('/templates/food-vocabulary-bingo/')}>
-          Food Vocabulary classroom pack
+          Food classroom pack
         </a>
-        <a href={withBase('/holiday-bingo/')}>Printable holiday Bingo cards</a>
+        <a href={withBase('/holiday-bingo/')}>Holiday Bingo</a>
       </nav>
     </div>
-  </section><Editor initial={initial} client:load /><div class="trust-strip">
+    <nav class="pack-list" aria-label="Ready-to-print Bingo PDFs">
+      <div class="pack-title">Print a game <span>PDF · No setup</span></div>
+      {packs.map(({id, title, Icon}) => (
+        <div class="pack-row">
+          <a class="pack-name" href={withBase(`/templates/${id}/`)}>
+            <Icon size={21} aria-hidden="true" />
+            <span>{title}<small>{id === christmasMusicId
+              ? `${christmasMusicCardCount} cards + song checklist`
+              : `${packCardCount} cards + caller list`}</small></span>
+          </a>
+          {classroomPapers.map(paper => {
+            const music = id === christmasMusicId;
+            const file = music
+              ? sampleFilename(paper.id === 'A4' ? id : `${id}-letter`)
+              : packFilename(id, paper.id);
+            return <a class="paper" href={withBase(`/samples/${file}`)} download
+              aria-label={`Download ${title} PDF, ${paper.label}`}
+              data-classroom-download="pack" data-classroom-paper={paper.id}
+              data-classroom-template={id}>{paper.label}</a>;
+          })}
+        </div>
+      ))}
+    </nav>
+  </section><div id="make-cards"><Editor initial={initial} client:load /></div><div class="trust-strip">
     <span>✓ Always free</span><span>✓ No sign-up</span><span
       >✓ Your words stay on your device</span
     ><span>✓ Real, print-ready PDFs</span>
@@ -68,10 +100,7 @@ const initial = generate(templateDraft(food), {
           </a>
         ))
       }
-    </div><p class="related-links">
-      <a href={withBase('/templates/christmas-bingo/')}>Christmas Bingo words and cards</a>
-      <a href={withBase('/templates/christmas-music-bingo/')}>Christmas Music Bingo</a>
-    </p>
+    </div>
   </section><section class="explainer">
     <div>
       <span class="tiny-number">01</span><h3>Add your words</h3><p>
@@ -98,6 +127,73 @@ const initial = generate(templateDraft(food), {
 >
 
 <style>
+  .make-link { font-weight: bold; color: #284a32; text-decoration: underline; text-underline-offset: 3px; }
+  .intro { gap: 22px; }
+  .pack-list {
+    flex: 0 0 40%;
+    min-width: 365px;
+    padding: 12px 18px 4px;
+    border: 1px solid #d7e3d2;
+    border-radius: 18px;
+    background: #fff;
+  }
+  .pack-title, .pack-row { display: flex; align-items: center; gap: 6px; }
+  .pack-title {
+    justify-content: space-between;
+    font: bold 21px Georgia, serif;
+    padding-bottom: 9px;
+  }
+  .pack-title span, .pack-name small {
+    display: block;
+    font: 12px/1.4 Lato, sans-serif;
+    color: #526957;
+  }
+  .pack-row { border-top: 1px solid #e5ece1; }
+  .pack-name {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    font-weight: bold;
+  }
+  .pack-name :global(svg) { flex: none; color: #477753; }
+  .pack-row:nth-child(3) :global(svg) { color: #a64546; }
+  .pack-row:nth-child(4) :global(svg) { color: #347397; }
+  .pack-row:nth-child(5) :global(svg) { color: #855299; }
+  .paper {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    min-width: 42px;
+    padding: 0 9px;
+    background: #edf5e9;
+    color: #264e32;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 9px;
+  }
+  .paper:hover { background: #dbeed4; }
+  @media (max-width: 900px) {
+    .intro { display: block; }
+    .pack-list { min-width: 0; margin-top: 14px; padding: 10px 12px 2px; }
+    .pack-name { font-size: 14px; gap: 6px; }
+    .paper { min-height: 44px; }
+    .quick-print { column-gap: 12px; }
+  }
+  @media (max-width: 640px) {
+    .intro { padding: 18px 0; }
+    .intro .eyebrow { display: none; }
+    .intro h1 { font-size: clamp(26px, 8vw, 34px); margin-bottom: 6px; }
+    .intro p { max-width: none; }
+    .intro .quick-print { margin: 0; gap: 0 8px; justify-content: space-between; }
+    .intro .quick-print a { font-size: clamp(11px, 3.4vw, 14px); }
+    .pack-list { margin-top: 4px; }
+  }
+  @media (max-width: 400px) {
+    .pack-name :global(svg) { display: none; }
+    .paper { padding: 0 6px; font-size: 12px; }
+  }
   .quick-print {
     display: flex;
     flex-wrap: wrap;

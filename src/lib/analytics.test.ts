@@ -111,3 +111,14 @@ it('keeps classroom pack and individual downloads distinct', () => {
     paper: 'Letter',
   });
 });
+
+it('reports only permitted metadata for attempts, failed generation and manual saves', () => {
+  const emit = vi.fn();
+  const track = createTracker(emit, () => true, () => '/?template=private');
+  const input = { title: 'private', errorCode: 'private', templateId: 'winter-bingo', count: 30 };
+  for (const event of ['export_attempt', 'generation_error', 'export_save_click'] as const)
+    track(event, input);
+  expect(emit).toHaveBeenCalledTimes(3);
+  expect(emit.mock.calls[0][1]).toMatchObject({ template_id: 'winter-bingo', card_count: 30 });
+  expect(JSON.stringify(emit.mock.calls)).not.toContain('private');
+});

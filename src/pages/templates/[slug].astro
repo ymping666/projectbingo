@@ -2,7 +2,7 @@
 import { withBase } from '../../lib/url';
 import Layout from '../../layouts/Layout.astro';
 import { templates } from '../../lib/templates';
-import { sampleProject, sampleFilename, christmasPackCardCount, christmasPackFilename } from '../../lib/samples';
+import { sampleProject, sampleFilename, packFor, packCardCount, packFilename } from '../../lib/samples';
 import { featured, related } from '../../lib/template-content';
 import { CardView } from '../../components/shared';
 import AdSlot from '../../components/AdSlot.astro';
@@ -17,16 +17,17 @@ export function getStaticPaths() {
 const { t } = Astro.props;
 const p = sampleProject(t);
 const content = featured[t.id];
+const pack = packFor(t.id);
 const christmas = t.id === 'christmas-bingo';
 const christmasMusic = t.id === christmasMusicId;
 const conference = t.id === 'conference-call-bingo';
 const hasClassroomPack = t.id === foodClassroomTemplate;
 const title = hasClassroomPack
   ? 'Free ESL Food Bingo PDF – 24 Cards & Flashcards'
-  : christmas ? 'Free Christmas Bingo PDF – 30 Printable Cards' : t.seoTitle || `${t.name} Bingo cards`;
+  : pack ? `Free ${pack.title} PDF – ${packCardCount} Printable Cards` : t.seoTitle || `${t.name} Bingo cards`;
 const description = hasClassroomPack
   ? 'Print 24 different 3×3 Bingo cards for 16 food words, a teacher call sheet, picture flashcards and a matching game. Free A4 and US Letter PDFs.'
-  : christmas ? 'Print 30 different Christmas Bingo cards with a caller list and rules. Free A4 and US Letter PDFs, two cards per page.' : t.description;
+  : pack ? `Print ${packCardCount} different ${pack.title} cards with a caller list and rules. Free A4 and US Letter PDFs, two cards per page.` : t.description;
 const recommendations = (t.relatedIds || related[t.id] || []).map(
   (id) => templates.find((other) => other.id === id)!,
 );
@@ -64,51 +65,53 @@ const recommendations = (t.relatedIds || related[t.id] || []).map(
         <span>{t.words.length} words</span><span>{t.size} × {t.size} grid</span
         ><span>Free to customize</span>
       </div><div class="template-actions">
-        {christmas && classroomPapers.map((paper) => (
+        {pack && classroomPapers.map((paper) => (
           <a
             class={paper.id === 'A4' ? 'button primary' : 'button secondary'}
-            href={withBase(`/samples/${christmasPackFilename(paper.id)}`)}
+            href={withBase(`/samples/${packFilename(t.id, paper.id)}`)}
             download
             data-classroom-download="pack"
             data-classroom-paper={paper.id}
             data-classroom-template={t.id}
-          >Download {christmasPackCardCount} cards · {paper.label}</a>
+          >Download {packCardCount} cards · {paper.label}</a>
         ))}
         <a
-        class={christmas ? 'button secondary' : 'button primary'}
+        class={pack ? 'button secondary' : 'button primary'}
         href={withBase(`/?template=${t.id}`)}
         data-template-use={t.id}
         data-template-size={t.size}>Use this template <span>↗</span></a
       >
-        {!christmas && !conference && <a
+        {!pack && !conference && <a
           class="button secondary"
           href={withBase(`/samples/${sampleFilename(t.id)}`)}
           download
-          data-sample-download={t.id}
-          data-sample-paper={christmasMusic ? 'A4' : undefined}
+          data-sample-download={christmasMusic ? undefined : t.id}
+          data-classroom-download={christmasMusic ? 'pack' : undefined}
+          data-classroom-paper={christmasMusic ? 'A4' : undefined}
+          data-classroom-template={christmasMusic ? t.id : undefined}
         >{christmasMusic ? 'Download A4 PDF' : 'Download sample PDF'}</a>}
         {christmasMusic && (
           <a
             class="button secondary"
             href={withBase(`/samples/${sampleFilename(`${t.id}-letter`)}`)}
             download
-            data-sample-download={t.id}
-            data-sample-paper="Letter"
+            data-classroom-download="pack"
+            data-classroom-paper="Letter"
+            data-classroom-template={t.id}
           >Download US Letter PDF</a>
         )}
       </div>
-      {!conference && <p>{christmas
-        ? `Each PDF includes ${christmasPackCardCount} different cards, two per page, plus the caller list and rules.`
+      {!conference && <p>{pack
+        ? `Each PDF includes ${packCardCount} different cards, two per page, plus the caller list and rules.`
         : christmasMusic
           ? `Each PDF includes ${christmasMusicCardCount} different cards, a song checklist, and rules.`
           : 'The A4 sample includes two cards and instructions.'}</p>}
-      {christmas && (
+      {pack && (
         <p>
-          <a href="#word-list">See all {t.words.length} Christmas Bingo words</a>
+          <a href="#word-list">See all {t.words.length} {pack.title} words</a>
           {' · '}
           <a href={withBase(`/samples/${sampleFilename(t.id)}`)} download data-sample-download={t.id} data-sample-paper="A4">Download two A4 sample cards</a>
-          {' · '}
-          <a href={withBase(`/templates/${christmasMusicId}/`)}>Play Christmas Music Bingo</a>
+          {christmas && <> · <a href={withBase(`/templates/${christmasMusicId}/`)}>Play Christmas Music Bingo</a></>}
         </p>
       )}
       <h2>At your next gathering</h2><p>{t.tip}</p><p>

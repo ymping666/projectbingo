@@ -373,6 +373,7 @@ it('offers both dirty download branches and exports the exact new snapshot, with
     screen.getByRole('button', { name: 'Create and download “Weather Bingo”' }),
   );
   await waitFor(() => expect(blobs).toHaveLength(2), { timeout: 15000 });
+  expect(vi.mocked(track).mock.calls.filter(([event]) => event === 'export_attempt')).toHaveLength(2);
   const next = stored();
   expect(next.id).not.toBe(old.id);
   expect(next.size).toBe(3);
@@ -415,7 +416,10 @@ it('shows invalid edits near the action and excludes them from PDF export errors
   );
   expect(stored().id).toBe(original.id);
   expect(blobs).toHaveLength(0);
-  expect(track).not.toHaveBeenCalled();
+  expect(vi.mocked(track).mock.calls.map(([event]) => event)).toEqual([
+    'generation_error', 'export_attempt', 'generation_error',
+  ]);
+  expect(JSON.stringify(vi.mocked(track).mock.calls)).not.toContain('Enter a title');
 
   vi.mocked(fetch)
     .mockResolvedValueOnce(new Response(null, { status: 503 }))
@@ -455,6 +459,14 @@ it('retries a transient font request and retains the PDF after the browser rejec
   expect(fallback.getAttribute('download')).toBe(
     `bingo-card-kit-${original.id}-cards.pdf`,
   );
+  fallback.addEventListener('click', (event) => event.preventDefault());
+  await user.click(fallback);
+  expect(vi.mocked(track).mock.calls.map(([event]) => event)).toEqual([
+    'export_attempt', 'export_error', 'export_save_click',
+  ]);
+  expect(track).toHaveBeenCalledWith('export_save_click', expect.objectContaining({
+    exportType: 'cards', count: 4, paper: 'A4',
+  }));
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(blobs).toHaveLength(1);
   expect(

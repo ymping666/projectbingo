@@ -26,7 +26,7 @@ import {
   templateDraft,
   type Template,
 } from '../lib/templates';
-import { track, projectParameters, exportErrorCode } from '../lib/analytics';
+import { track, projectParameters, exportErrorCode, type EventInput } from '../lib/analytics';
 import {
   CardView,
   ProjectTools,
@@ -77,6 +77,7 @@ export default function Editor({ initial }: { initial: Project }) {
     [preparedPdf, setPreparedPdf] = useState<{
       url: string;
       name: string;
+      parameters: EventInput;
     } | null>(null);
   const operation = useRef(false),
     draftEdited = useRef(false),
@@ -173,8 +174,20 @@ export default function Editor({ initial }: { initial: Project }) {
     }
     setPreviewInput(null);
   }
+  function draftParameters(): EventInput {
+    return {
+      templateId: draft.templateId, size: draft.size, count: draft.count,
+      paper: p.print.paper, perPage: draft.mode === 'people' && p.mode !== 'people' ? 1 : p.print.perPage,
+    };
+  }
   function createDraftSnapshot() {
-    const next = generateFrom(draft);
+    let next: Project;
+    try {
+      next = generateFrom(draft);
+    } catch (error) {
+      track('generation_error', draftParameters());
+      throw error;
+    }
     imported(next);
     track('generation_success', projectParameters(next));
     return next;
@@ -223,6 +236,10 @@ export default function Editor({ initial }: { initial: Project }) {
     operation.current = true;
     setDownloadChoice(null);
     setPreparedPdf(null);
+    const exportType = pack ? 'game_pack' : 'cards';
+    track('export_attempt', {
+      ...(fresh ? draftParameters() : projectParameters(p)), exportType,
+    });
     let snapshot = p,
       stage: 'generation' | 'export' | 'download' = fresh
         ? 'generation'
@@ -245,16 +262,14 @@ export default function Editor({ initial }: { initial: Project }) {
       const url = URL.createObjectURL(
         new Blob([result.bytes as BlobPart], { type: 'application/pdf' }),
       );
-      setPreparedPdf({ url, name });
+      const parameters = { ...projectParameters(snapshot), exportType };
+      setPreparedPdf({ url, name, parameters });
       triggerDownload(url, name);
       setNotice({
         area: 'download',
         text: `PDF ready: ${result.cardPages} card pages${pack ? ` + ${result.extraPages} caller and rules pages` : ''}. Print at Actual size / 100%.`,
       });
-      track('export_success', {
-        ...projectParameters(snapshot),
-        exportType: pack ? 'game_pack' : 'cards',
-      });
+      track('export_success', parameters);
     } catch (e) {
       const code = stage === 'download' ? 'download_error' : exportErrorCode(e);
       setNotice({
@@ -271,7 +286,7 @@ export default function Editor({ initial }: { initial: Project }) {
       if (stage !== 'generation')
         track('export_error', {
           ...projectParameters(snapshot),
-          exportType: pack ? 'game_pack' : 'cards',
+          exportType,
           errorCode: code,
         });
     } finally {
@@ -728,6 +743,7 @@ export default function Editor({ initial }: { initial: Project }) {
                   className="text-button"
                   href={preparedPdf.url}
                   download={preparedPdf.name}
+                  onClick={() => track('export_save_click', preparedPdf.parameters)}
                 >
                   Save the prepared PDF
                 </a>

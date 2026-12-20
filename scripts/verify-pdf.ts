@@ -5,7 +5,7 @@ import { generate, type Print } from '../src/lib/model';
 import { food, templateDraft, allPresets } from '../src/lib/templates';
 import { cardThemes } from '../src/lib/card-themes';
 import { exportPdf } from '../src/lib/pdf';
-import { christmasPackFilename, christmasPackProject } from '../src/lib/samples';
+import { packFilename, packProject, seasonalPacks } from '../src/lib/samples';
 const font = new Uint8Array(await readFile('public/fonts/Lato-Regular.ttf'));
 await mkdir('output/pdf', { recursive: true });
 for (const paper of ['A4', 'Letter'] as const)
@@ -112,15 +112,18 @@ for (const free of [true, false]) {
 console.log(
   `40-card A4 game pack: ${pack.cardPages} player + ${pack.extraPages} extra pages. Latin punctuation exports; missing glyphs and overflow reject clearly.`,
 );
-const christmas = allPresets.find((template) => template.id === 'christmas-bingo')!;
-const christmasA4 = christmasPackProject(christmas, 'A4');
-assert.deepEqual(christmasPackProject(christmas, 'Letter').cards, christmasA4.cards);
-assert.equal(new Set(christmasA4.cards.map((card) => JSON.stringify(card.cells))).size, 30);
-for (const paper of ['A4', 'Letter'] as const) {
-  const pdf = await PDFDocument.load(await readFile(`public/samples/${christmasPackFilename(paper)}`));
-  assert.equal(pdf.getTitle(), 'Christmas Bingo');
-  assert(pdf.getPageCount() > 15, 'Expected caller list and rules after 15 player pages');
-  assert(Math.abs(pdf.getPage(0).getWidth() - (paper === 'A4' ? 595.28 : 612)) < 0.01);
+for (const pack of seasonalPacks) {
+  const template = allPresets.find(t => t.id === pack.id)!;
+  const a4 = packProject(template, 'A4');
+  assert.deepEqual(packProject(template, 'Letter').cards, a4.cards);
+  assert.equal(new Set(a4.cards.map(card => JSON.stringify(card.cells))).size, 30);
+  for (const paper of ['A4', 'Letter'] as const) {
+    const pdf = await PDFDocument.load(await readFile(`public/samples/${packFilename(pack.id, paper)}`));
+    assert.equal(pdf.getTitle(), pack.title);
+    assert.equal(pdf.getSubject(), `Project ${pack.projectId} • 30 cards`);
+    assert(pdf.getPageCount() >= 17, 'Expected caller list and rules after 15 player pages');
+    assert(Math.abs(pdf.getPage(0).getWidth() - (paper === 'A4' ? 595.28 : 612)) < 0.01);
+  }
 }
 const music = allPresets.find((template) => template.id === 'music-bingo')!;
 const musicProject = generate(templateDraft(music), {

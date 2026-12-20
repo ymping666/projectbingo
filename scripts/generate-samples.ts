@@ -1,6 +1,6 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { templates } from '../src/lib/templates';
-import { featuredIds, sampleProject, sampleFilename, christmasPackProject, christmasPackFilename } from '../src/lib/samples';
+import { featuredIds, sampleProject, sampleFilename, packProject, packFilename, packFor } from '../src/lib/samples';
 import { exportPdf } from '../src/lib/pdf';
 import { productionOrigin } from '../src/lib/deployment';
 import { christmasMusicId } from '../src/lib/christmas-music';
@@ -34,16 +34,16 @@ for (const t of selected) {
       letter.bytes,
     );
   }
-  if (t.id === 'christmas-bingo') {
+  if (packFor(t.id)) {
     for (const paper of ['A4', 'Letter'] as const) {
       const pack = await exportPdf(
-        christmasPackProject(t, paper),
+        packProject(t, paper),
         true,
         font,
         undefined,
         `${productionOrigin}/templates/${t.id}/`,
       );
-      await writeFile(`public/samples/${christmasPackFilename(paper)}`, pack.bytes);
+      await writeFile(`public/samples/${packFilename(t.id, paper)}`, pack.bytes);
     }
   }
   console.log(`${t.name}: printable cards, checklist and rules`);
