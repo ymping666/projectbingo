@@ -76,6 +76,32 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+it('exports Animals four-up, then restores the same cards and print settings', async () => {
+  const user = userEvent.setup();
+  history.replaceState(null, '', '/?template=animal-bingo');
+  const view = render(<Editor initial={initial()} />);
+  await screen.findByText('Ready-to-print preview');
+  await user.click(screen.getByRole('button', { name: 'Theme colors' }));
+  const perPage = screen.getByRole('group', { name: 'Cards per page' });
+  await user.click(within(perPage).getByRole('button', { name: '4' }));
+  await user.click(screen.getByRole('button', { name: 'Download game pack' }));
+  await screen.findByText(/PDF ready:/, {}, { timeout: 15000 });
+  const pdf = await PDFDocument.load(await blobBytes(blobs[0]));
+  expect(pdf.getPageCount()).toBe(13);
+  const saved = stored();
+  expect(saved.templateId).toBe('animal-bingo');
+  expect(saved.print).toMatchObject({ perPage: 4, theme: 'themed' });
+  await user.click(screen.getByRole('button', { name: 'Ink saver' }));
+  expect(screen.queryByRole('link', { name: 'Save the prepared PDF' })).toBeNull();
+  expect(screen.queryByText(/PDF ready:/)).toBeNull();
+  view.unmount();
+  history.replaceState(null, '', '/');
+  render(<Editor initial={initial()} />);
+  await screen.findByText('Restored from this browser');
+  expect(screen.getByDisplayValue(saved.title)).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Ink saver' }).getAttribute('aria-pressed')).toBe('true');
+  expect(stored().cards).toEqual(saved.cards);
+}, 30000);
 it('searches and filters templates, restores focus, and preserves saved cards until generation', async () => {
   const user = userEvent.setup();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(initial()));

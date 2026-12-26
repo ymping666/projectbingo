@@ -6,12 +6,10 @@ import {
   ChevronRight,
   Download,
   SlidersHorizontal,
-  Sparkles,
-  Printer,
+  Shuffle,
   ShieldCheck,
   ExternalLink,
-  Type,
-  List,
+  Eye,
 } from 'lucide-react';
 import {
   normalize,
@@ -26,7 +24,12 @@ import {
   templateDraft,
   type Template,
 } from '../lib/templates';
-import { track, projectParameters, exportErrorCode, type EventInput } from '../lib/analytics';
+import {
+  track,
+  projectParameters,
+  exportErrorCode,
+  type EventInput,
+} from '../lib/analytics';
 import {
   CardView,
   ProjectTools,
@@ -37,7 +40,7 @@ import {
 import { HostSession } from './Host';
 import TemplatePicker from './TemplatePicker';
 import { ChoiceGroup } from './ChoiceGroup';
-import { cardTheme } from '../lib/card-themes';
+import { cardStyle } from '../lib/card-art';
 
 type EditorNotice = {
   area: 'generation' | 'download' | 'project';
@@ -119,7 +122,13 @@ export default function Editor({ initial }: { initial: Project }) {
   }
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(p));
   const activeTemplate = templates.find((item) => item.id === draft.templateId);
+  function invalidateDownload() {
+    setPreparedPdf(null);
+    setNotice((current) => (current?.area === 'download' ? null : current));
+    setDownloadChoice(null);
+  }
   const update = <K extends keyof Draft>(k: K, v: Draft[K]) => {
+    invalidateDownload();
     draftEdited.current = true;
     setDraft((d) => ({ ...d, [k]: v }));
   };
@@ -176,8 +185,12 @@ export default function Editor({ initial }: { initial: Project }) {
   }
   function draftParameters(): EventInput {
     return {
-      templateId: draft.templateId, size: draft.size, count: draft.count,
-      paper: p.print.paper, perPage: draft.mode === 'people' && p.mode !== 'people' ? 1 : p.print.perPage,
+      templateId: draft.templateId,
+      size: draft.size,
+      count: draft.count,
+      paper: p.print.paper,
+      perPage:
+        draft.mode === 'people' && p.mode !== 'people' ? 1 : p.print.perPage,
     };
   }
   function createDraftSnapshot() {
@@ -192,6 +205,12 @@ export default function Editor({ initial }: { initial: Project }) {
     track('generation_success', projectParameters(next));
     return next;
   }
+  useEffect(() => {
+    if (notice?.error && notice.area === 'generation')
+      document
+        .getElementById('generation-result')
+        ?.scrollIntoView?.({ block: 'nearest' });
+  }, [notice]);
   async function make(showPreview = false) {
     if (operation.current || !ready) return;
     setNotice(null);
@@ -202,7 +221,7 @@ export default function Editor({ initial }: { initial: Project }) {
       await new Promise((r) => setTimeout(r, 20));
       const next = createDraftSnapshot();
       if (showPreview)
-        document.getElementById('card-preview')?.scrollIntoView();
+        document.getElementById('card-preview')?.scrollIntoView?.();
       setNotice({
         area: 'generation',
         text: `Created ${next.cards.length} distinct card layouts. Project ${next.id}.`,
@@ -238,7 +257,8 @@ export default function Editor({ initial }: { initial: Project }) {
     setPreparedPdf(null);
     const exportType = pack ? 'game_pack' : 'cards';
     track('export_attempt', {
-      ...(fresh ? draftParameters() : projectParameters(p)), exportType,
+      ...(fresh ? draftParameters() : projectParameters(p)),
+      exportType,
     });
     let snapshot = p,
       stage: 'generation' | 'export' | 'download' = fresh
@@ -296,11 +316,18 @@ export default function Editor({ initial }: { initial: Project }) {
   }
   const print = <K extends keyof Print>(key: K, value: Print[K]) => {
     if (operation.current) return;
+    if (p.print[key] === value) return;
+    invalidateDownload();
     const next = { ...p, print: { ...p.print, [key]: value } };
     if (isExample) setExample(next);
     else setProject(next);
   };
-  if (!initialized) return <p role="status">Loading the card maker…</p>;
+  if (!initialized)
+    return (
+      <p className="maker-loading" role="status">
+        Loading the card maker…
+      </p>
+    );
   if (hosting)
     return (
       <div className="inline-host">
@@ -320,19 +347,15 @@ export default function Editor({ initial }: { initial: Project }) {
       aria-busy={!!busy}
     >
       <div className="editor-panel">
-        <div className="panel-heading">
-          <span className="step-badge">1</span>
-          <h2>Make it your own</h2>
-          <span className="small-pill">TEXT BINGO</span>
-        </div>
         <div className="editor-body">
-          <a className="text-button preview-jump" href="#card-preview">
-            Preview and download cards <ArrowRight size={15} />
-          </a>
-          <label htmlFor="template" id="template-label">
-            Start with a template{' '}
-            <span className="optional">or add your own words</span>
-          </label>
+          <div className="edit-head">
+            <label htmlFor="template" id="template-label">
+              Start with a template
+            </label>
+            <a className="preview-jump" href="#card-preview">
+              <Eye size={15} /> Preview
+            </a>
+          </div>
           <TemplatePicker
             value={draft.templateId}
             onChange={(t) => {
@@ -357,37 +380,8 @@ export default function Editor({ initial }: { initial: Project }) {
               </div>
             </fieldset>
           )}
-          <ChoiceGroup
-            label="Activity rules"
-            value={draft.mode || 'called'}
-            onChange={(mode) => update('mode', mode as Draft['mode'])}
-            detailed
-            options={[
-              {
-                value: 'called',
-                label: 'Called words',
-                detail: 'Listen & mark',
-              },
-              {
-                value: 'observed',
-                label: 'Observed events',
-                detail: 'Spot & mark',
-              },
-              { value: 'people', label: 'Find people', detail: 'Meet & write' },
-            ]}
-          />
-          <p className="field-help">
-            {draft.mode === 'people'
-              ? 'Print cards with name lines. Meet people and confirm wins manually; no names are entered here. New people activities start with one card per sheet for handwriting; change Print setup after generating if needed.'
-              : draft.mode === 'observed'
-                ? 'Print and mark events as they happen. The website cannot detect or verify real-world events.'
-                : 'Call words from the saved activity and check card IDs.'}
-          </p>
           <label htmlFor="title">Card title</label>
           <div className="title-input-shell">
-            <span className="title-input-mark" aria-hidden="true">
-              <Type size={19} />
-            </span>
             <input
               id="title"
               maxLength={80}
@@ -400,16 +394,14 @@ export default function Editor({ initial }: { initial: Project }) {
               <span> / 80</span>
             </span>
           </div>
-          <label htmlFor="words">Your words</label>
+          <div className="edit-head">
+            <label htmlFor="words">Your words</label>
+            <span id="word-help">{count} / 500 · One per line</span>
+          </div>
           <div className="word-editor">
-            <div className="word-editor-toolbar" aria-hidden="true">
-              <List size={15} />
-              <span>YOUR WORD BANK</span>
-              <small>ONE ENTRY PER LINE</small>
-            </div>
             <textarea
               id="words"
-              rows={8}
+              rows={5}
               value={draft.text}
               placeholder={'Apple\nBanana\nOrange\nAdd your own words…'}
               onChange={(e) => {
@@ -419,16 +411,9 @@ export default function Editor({ initial }: { initial: Project }) {
               spellCheck={false}
               aria-describedby="word-help word-format"
             />
-            <div className="word-editor-footer">
-              <span className="word-editor-count">
-                <i aria-hidden="true" />
-                {count} <span>/ 500 entries</span>
-              </span>
-              <span id="word-help">Up to 80 characters each</span>
-            </div>
           </div>
           <p className="field-help word-editor-help" id="word-format">
-            Paste a list or type one word or phrase per line.
+            <span className="sr-only">Up to 80 characters per entry.</span>
             {duplicates > 0 &&
               ` ${duplicates} duplicate ${duplicates === 1 ? 'entry' : 'entries'} will be removed.`}
           </p>
@@ -469,6 +454,41 @@ export default function Editor({ initial }: { initial: Project }) {
               />
             </div>
           </div>
+          <fieldset className="style-picker" disabled={!ready || !!busy}>
+            <legend>Print style</legend>
+            <div>
+              {(
+                [
+                  ['themed', 'Theme colors'],
+                  ['ink', 'Ink saver'],
+                  ['sage', 'Sage green'],
+                  ['plum', 'Soft plum'],
+                ] as const
+              ).map(([theme, label]) => {
+                const { fills, palette } = cardStyle(theme, p.templateId);
+                return (
+                  <button
+                    key={theme}
+                    aria-pressed={p.print.theme === theme}
+                    onClick={() => print('theme', theme)}
+                  >
+                    <span aria-hidden="true">
+                      {fills.map((fill, i) => (
+                        <i
+                          key={i}
+                          style={{
+                            background: fill,
+                            borderColor: palette.line,
+                          }}
+                        />
+                      ))}
+                    </span>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
           <label className="check-label">
             <input
               type="checkbox"
@@ -479,10 +499,6 @@ export default function Editor({ initial }: { initial: Project }) {
             <span className="optional">Already marked</span>
           </label>
           <div className="print-settings" id="print-setup">
-            <div className="print-label">
-              <Printer size={16} /> PRINT SETUP{' '}
-              <span>Applies to this card set</span>
-            </div>
             <div className="form-row">
               <ChoiceGroup
                 label="Paper size"
@@ -507,48 +523,13 @@ export default function Editor({ initial }: { initial: Project }) {
                 }))}
               />
             </div>
-            <details>
-              <summary>
-                <SlidersHorizontal size={14} /> Appearance
-              </summary>
-              <div className="card-style-options">
-                <ChoiceGroup
-                  label="Print style"
-                  value={p.print.theme}
-                  disabled={!ready}
-                  onChange={(theme) => print('theme', theme as Print['theme'])}
-                  options={[
-                    {
-                      value: 'themed',
-                      label: 'Theme colors',
-                      detail: cardTheme(p.templateId).name,
-                    },
-                    {
-                      value: 'ink',
-                      label: 'Ink saver',
-                      detail: 'Black & white',
-                    },
-                    {
-                      value: 'sage',
-                      label: 'Sage green',
-                      detail: 'Garden party',
-                    },
-                    {
-                      value: 'plum',
-                      label: 'Soft plum',
-                      detail: 'A little confetti',
-                    },
-                  ]}
-                />
-              </div>
-            </details>
           </div>
           <button
             className="button primary generate"
             disabled={!!busy || !ready}
             onClick={() => void make()}
           >
-            <Sparkles size={18} />
+            <Shuffle size={16} />
             {busy === 'Generating cards'
               ? 'Generating…'
               : dirty
@@ -561,25 +542,92 @@ export default function Editor({ initial }: { initial: Project }) {
           <p className="under-button">
             {dirty
               ? 'Content changed. Generate to apply it to a new project.'
-              : 'Different layouts. One shared activity. Ready to print.'}
+              : 'Generating again changes the layouts and card IDs.'}
           </p>
           {notice?.area === 'generation' && (
-            <Notice error={notice.error}>{notice.text}</Notice>
+            <div id="generation-result">
+              <Notice error={notice.error}>{notice.text}</Notice>
+            </div>
           )}
+          <details
+            className="rule-options"
+            key={draft.mode}
+            open={!!draft.mode && draft.mode !== 'called'}
+          >
+            <summary>
+              <SlidersHorizontal size={15} /> Game rules ·{' '}
+              {draft.mode === 'people'
+                ? 'Find people'
+                : draft.mode === 'observed'
+                  ? 'Observed events'
+                  : 'Called words'}
+            </summary>
+            <ChoiceGroup
+              label="Activity rules"
+              value={draft.mode || 'called'}
+              onChange={(mode) => update('mode', mode as Draft['mode'])}
+              detailed
+              options={[
+                {
+                  value: 'called',
+                  label: 'Called words',
+                  detail: 'Listen & mark',
+                },
+                {
+                  value: 'observed',
+                  label: 'Observed events',
+                  detail: 'Spot & mark',
+                },
+                {
+                  value: 'people',
+                  label: 'Find people',
+                  detail: 'Meet & write',
+                },
+              ]}
+            />
+            <p className="field-help">
+              {draft.mode === 'people'
+                ? 'Print cards with name lines. Meet people and confirm wins manually; no names are entered here. New people activities start with one card per sheet for handwriting; change Cards per page after generating if needed.'
+                : draft.mode === 'observed'
+                  ? 'Print and mark events as they happen. The website cannot detect or verify real-world events.'
+                  : 'Call words from the saved activity and check card IDs.'}
+            </p>
+          </details>
+        </div>
+        <div className="mobile-card-action">
+          <span>
+            <strong>{dirty ? draft.title || 'Untitled Bingo' : p.title}</strong>
+            <small>
+              {dirty && !Number.isInteger(draft.count)
+                ? 'Draft'
+                : `${dirty ? draft.count : p.cards.length} cards`}
+            </small>
+          </span>
+          <button
+            className="button primary"
+            disabled={!!busy || !ready}
+            onClick={() => {
+              if (dirty) void make(true);
+              else {
+                document.getElementById('card-downloads')?.scrollIntoView?.();
+                pdf(true);
+              }
+            }}
+          >
+            {busy
+              ? 'Working…'
+              : dirty
+                ? 'Generate and preview'
+                : 'Download this set'}
+          </button>
         </div>
       </div>
       <div className="preview-panel" id="card-preview">
-        <div className="panel-heading">
-          <span className="step-badge purple">2</span>
-          <h2>Your cards, ready to go</h2>
-          <span className="live-label">
-            <i /> {dirty ? 'EDITS NOT GENERATED' : 'GENERATED SET'}
-          </span>
-        </div>
         <div
           className={`snapshot-banner ${dirty ? 'has-edits' : ''}`}
           role={dirty ? 'status' : undefined}
         >
+          {dirty && <b className="draft-flag">EDITS NOT GENERATED</b>}
           <strong>
             {dirty
               ? 'Your edits are not in this card set yet.'
@@ -592,73 +640,46 @@ export default function Editor({ initial }: { initial: Project }) {
           </span>
           {dirty && (
             <p>
-              Preview and current downloads belong to “{p.title}”. Generate a
-              new set to apply your edited words or template.
+              Apply edits to generate new cards, or choose which set to
+              download.
             </p>
           )}
-        </div>
-        <div className="preview-stage">
-          <div className="preview-topline">
-            <span>
-              <span className="status-dot" /> {p.cards.length} unique layouts
-            </span>
-            <span>
-              {p.size} × {p.size} ·{' '}
-              {p.free ? 'Logo free space' : 'No free space'}
-            </span>
-          </div>
-          <div className="paper-stack">
-            <CardView project={p} card={p.cards[cardIndex]} />
-          </div>
-          <div className="preview-pagination">
-            <button
-              aria-label="Previous card"
-              disabled={cardIndex === 0}
-              onClick={() => setIndex(cardIndex - 1)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <label>
-              Card{' '}
-              <input
-                aria-label="Preview card number"
-                type="text"
-                inputMode="numeric"
-                value={previewInput ?? String(cardIndex + 1)}
-                onChange={(e) => setPreviewInput(e.target.value)}
-                onBlur={commitPreviewNumber}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur();
-                }}
-              />{' '}
-              of {p.cards.length}
-            </label>
-            <button
-              aria-label="Next card"
-              disabled={cardIndex === p.cards.length - 1}
-              onClick={() => setIndex(cardIndex + 1)}
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
         </div>
         <div className="export-area" id="card-downloads">
+          <div className="export-summary">
+            <h2>Card preview</h2>
+            <span>
+              {p.cards.length} cards ·{' '}
+              {p.print.paper === 'Letter' ? 'US Letter' : 'A4'} ·{' '}
+              {p.print.perPage} per page
+            </span>
+          </div>
           {dirty && (
-            <p className="draft-export-hint">
-              Choose the previewed set or create a new set from your edits when
-              you download.
+            <button
+              className="apply-edits"
+              disabled={!!busy}
+              onClick={() => void make(true)}
+            >
+              Apply edits
+            </button>
+          )}
+          <button
+            className="button dark"
+            disabled={!!busy || !ready}
+            onClick={() => void pdf(true)}
+          >
+            <Download size={18} />
+            {busy && busy !== 'Generating cards'
+              ? `${busy}… ${progress}%`
+              : p.mode && p.mode !== 'called'
+                ? 'Download activity pack'
+                : 'Download game pack'}
+          </button>
+          {p.mode && p.mode !== 'called' && (
+            <p className="pack-description">
+              Includes cards, an activity checklist and manual rules.
             </p>
           )}
-          <div className="export-heading">
-            <div>
-              <h3>Let’s get playing.</h3>
-              <p>
-                {Math.ceil(p.cards.length / p.print.perPage)} card pages ·{' '}
-                {p.print.paper} · Portrait
-              </p>
-            </div>
-            <span className="pdf-badge">PDF</span>
-          </div>
           {downloadChoice !== null && (
             <section
               className="download-choice"
@@ -694,24 +715,67 @@ export default function Editor({ initial }: { initial: Project }) {
               </button>
             </section>
           )}
-          <button
-            className="button dark"
-            disabled={!!busy || !ready}
-            onClick={() => void pdf(true)}
-          >
-            <Download size={18} />
-            {busy && busy !== 'Generating cards'
-              ? `${busy}… ${progress}%`
-              : p.mode && p.mode !== 'called'
-                ? 'Download activity pack'
-                : 'Download game pack'}
-            <ArrowRight size={18} />
-          </button>
-          <p className="pack-description">
-            {p.mode && p.mode !== 'called'
-              ? 'Your cards + activity checklist + manual rules'
-              : 'Your cards + caller word list + quick rules'}
-          </p>
+          {notice?.area === 'download' && (
+            <>
+              <Notice error={notice.error}>{notice.text}</Notice>
+              {notice.layoutError && (
+                <a className="text-button" href="#print-setup">
+                  Try fewer cards per page
+                </a>
+              )}
+              {preparedPdf && (
+                <a
+                  className="text-button"
+                  href={preparedPdf.url}
+                  download={preparedPdf.name}
+                  onClick={() =>
+                    track('export_save_click', preparedPdf.parameters)
+                  }
+                >
+                  Save the prepared PDF
+                </a>
+              )}
+            </>
+          )}
+        </div>
+        <div className="preview-stage">
+          <div className="desk-art" aria-hidden="true" />
+          <div className="paper-stack">
+            <CardView project={p} card={p.cards[cardIndex]} />
+          </div>
+          <div className="preview-pagination">
+            <button
+              aria-label="Previous card"
+              disabled={cardIndex === 0}
+              onClick={() => setIndex(cardIndex - 1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <label>
+              Card{' '}
+              <input
+                aria-label="Preview card number"
+                type="text"
+                inputMode="numeric"
+                value={previewInput ?? String(cardIndex + 1)}
+                onChange={(e) => setPreviewInput(e.target.value)}
+                onBlur={commitPreviewNumber}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                }}
+              />{' '}
+              of {p.cards.length}
+            </label>
+            <button
+              aria-label="Next card"
+              disabled={cardIndex === p.cards.length - 1}
+              onClick={() => setIndex(cardIndex + 1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </div>
+        <div className="other-exports">
           <div className="secondary-actions">
             <button disabled={!!busy || !ready} onClick={() => void pdf(false)}>
               Download cards only <Download size={14} />
@@ -730,26 +794,6 @@ export default function Editor({ initial }: { initial: Project }) {
               </a>
             )}
           </div>
-          {notice?.area === 'download' && (
-            <>
-              <Notice error={notice.error}>{notice.text}</Notice>
-              {notice.layoutError && (
-                <a className="text-button" href="#print-setup">
-                  Try fewer cards per page
-                </a>
-              )}
-              {preparedPdf && (
-                <a
-                  className="text-button"
-                  href={preparedPdf.url}
-                  download={preparedPdf.name}
-                  onClick={() => track('export_save_click', preparedPdf.parameters)}
-                >
-                  Save the prepared PDF
-                </a>
-              )}
-            </>
-          )}
           <p className="print-tip">
             Print at Actual size (100%).{' '}
             <a href={withBase('/printing-guide/')}>Printing tips ↗</a>
@@ -791,33 +835,6 @@ export default function Editor({ initial }: { initial: Project }) {
           )}
         </div>
         {notice?.area === 'project' && <Notice>{notice.text}</Notice>}
-      </div>
-      <div className="mobile-card-action">
-        <span>
-          <strong>{dirty ? draft.title || 'Untitled Bingo' : p.title}</strong>
-          <small>
-            {dirty && !Number.isInteger(draft.count)
-              ? 'Draft'
-              : `${dirty ? draft.count : p.cards.length} cards`}
-          </small>
-        </span>
-        <button
-          className="button primary"
-          disabled={!!busy}
-          onClick={() => {
-            if (dirty) void make(true);
-            else {
-              document.getElementById('card-downloads')?.scrollIntoView();
-              pdf(true);
-            }
-          }}
-        >
-          {busy
-            ? 'Working…'
-            : dirty
-              ? 'Generate and preview'
-              : 'Download this set'}
-        </button>
       </div>
     </section>
   );

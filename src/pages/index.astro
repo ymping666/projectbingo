@@ -4,6 +4,7 @@ import { packCardCount, packFilename, seasonalPacks, sampleFilename } from '../l
 import { christmasMusicId, christmasMusicCardCount } from '../lib/christmas-music';
 import { classroomPapers } from '../lib/food-classroom';
 import { Trees, Music2, Snowflake, PartyPopper } from 'lucide-react';
+import '../styles/maker.css';
 import Layout from '../layouts/Layout.astro';
 import Editor from '../components/Editor';
 import { generate } from '../lib/model';
@@ -17,31 +18,34 @@ const packs = [
 const initial = generate(templateDraft(food), {
   paper: 'A4',
   perPage: 2,
-  theme: 'ink',
+  theme: 'themed',
 });
 ---
 
 <Layout
   title="Free Printable Bingo Card Generator"
   description="Create custom word Bingo cards, download a real print-ready PDF, and host the same card set. Free, with no account required."
-  ><section class="intro">
+>
+  <div class="maker-title">
     <div>
-      <div class="eyebrow"><span></span> A LITTLE PREP. A LOT OF PLAY.</div><h1>
-        Free Printable<br />
-        <em>Bingo Card Generator</em>
-      </h1><p>
-        <a class="make-link" href="#make-cards">Make your own cards</a>, print a PDF and host the game online.
-      </p>
+      <h1>Free printable Bingo card generator</h1>
+      <p>Choose a template or paste your words. Get a PDF with cards, a word list and rules.</p>
+    </div>
+    <a href="#printables">Ready-made PDFs <span aria-hidden="true">↓</span></a>
+  </div>
+  <div id="make-cards"><Editor initial={initial} client:load /></div>
+  <section id="printables">
+    <div>
+      <h2>Ready to print</h2>
+      <p>Pick a paper size to download a complete game. Your cards above stay as they are.</p>
       <nav class="quick-print" aria-label="Ready-to-print options">
+        <a href={withBase('/templates/food-vocabulary-bingo/')}>Food Bingo · 24 cards and flashcards</a>
         <a href={withBase('/blank-bingo-cards/')}>Blank cards</a>
-        <a href={withBase('/templates/food-vocabulary-bingo/')}>
-          Food classroom pack
-        </a>
         <a href={withBase('/holiday-bingo/')}>Holiday Bingo</a>
       </nav>
     </div>
     <nav class="pack-list" aria-label="Ready-to-print Bingo PDFs">
-      <div class="pack-title">Print a game <span>PDF · No setup</span></div>
+      <div class="pack-title">Seasonal games <span>PDF</span></div>
       {packs.map(({id, title, Icon}) => (
         <div class="pack-row">
           <a class="pack-name" href={withBase(`/templates/${id}/`)}>
@@ -63,15 +67,12 @@ const initial = generate(templateDraft(food), {
         </div>
       ))}
     </nav>
-  </section><div id="make-cards"><Editor initial={initial} client:load /></div><div class="trust-strip">
-    <span>✓ Always free</span><span>✓ No sign-up</span><span
-      >✓ Your words stay on your device</span
-    ><span>✓ Real, print-ready PDFs</span>
-  </div><section class="templates-section">
+  </section>
+  <section class="templates-section">
     <div class="section-title">
       <div>
-        <div class="section-eyebrow">A HEAD START ON THE FUN</div><h2>
-          Pick a theme. Make it yours.
+        <h2>
+          Bingo card templates
         </h2>
       </div><a href={withBase('/templates/')}
         >Explore all {templates.length} templates <span>↗</span></a
@@ -101,7 +102,8 @@ const initial = generate(templateDraft(food), {
         ))
       }
     </div>
-  </section><section class="explainer">
+  </section>
+  <section class="explainer">
     <div>
       <span class="tiny-number">01</span><h3>Add your words</h3><p>
         Use a ready-made theme or paste a list of your own. Make a game that
@@ -127,8 +129,6 @@ const initial = generate(templateDraft(food), {
 >
 
 <style>
-  .make-link { font-weight: bold; color: #284a32; text-decoration: underline; text-underline-offset: 3px; }
-  .intro { gap: 22px; }
   .pack-list {
     flex: 0 0 40%;
     min-width: 365px;
@@ -175,19 +175,13 @@ const initial = generate(templateDraft(food), {
   }
   .paper:hover { background: #dbeed4; }
   @media (max-width: 900px) {
-    .intro { display: block; }
+
     .pack-list { min-width: 0; margin-top: 14px; padding: 10px 12px 2px; }
     .pack-name { font-size: 14px; gap: 6px; }
     .paper { min-height: 44px; }
     .quick-print { column-gap: 12px; }
   }
   @media (max-width: 640px) {
-    .intro { padding: 18px 0; }
-    .intro .eyebrow { display: none; }
-    .intro h1 { font-size: clamp(26px, 8vw, 34px); margin-bottom: 6px; }
-    .intro p { max-width: none; }
-    .intro .quick-print { margin: 0; gap: 0 8px; justify-content: space-between; }
-    .intro .quick-print a { font-size: clamp(11px, 3.4vw, 14px); }
     .pack-list { margin-top: 4px; }
   }
   @media (max-width: 400px) {
