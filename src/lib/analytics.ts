@@ -10,6 +10,7 @@ export type AnalyticsEvent =
   | 'conference_two_marks'
   | 'sample_download'
   | 'template_used'
+  | 'generation_attempt'
   | 'generation_error'
   | 'export_attempt'
   | 'export_save_click'
@@ -37,6 +38,7 @@ const events = new Set<AnalyticsEvent>([
   'conference_two_marks',
   'sample_download',
   'template_used',
+  'generation_attempt',
   'generation_error',
   'export_attempt',
   'export_save_click',
@@ -183,7 +185,7 @@ export const analyticsConfigured =
   productionBuild &&
   /^G-[A-Z0-9]{6,20}$/.test(measurementId) &&
   env.PUBLIC_GA4_MANUAL_ONLY === 'true';
-const CONSENT_KEY = 'bingo-card-kit:analytics-consent';
+export const CONSENT_KEY = 'bingo-card-kit:analytics-consent';
 let consent = false,
   active = false,
   loaded = false,
@@ -215,11 +217,16 @@ function disableCookies() {
       document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax; Secure`;
   }
 }
-export async function setAnalyticsConsent(allow: boolean): Promise<boolean> {
+export async function setAnalyticsConsent(
+  allow: boolean,
+  { persist = true } = {},
+): Promise<boolean> {
   consent = allow;
-  try {
-    localStorage.setItem(CONSENT_KEY, allow ? 'allow' : 'deny');
-  } catch {}
+  if (persist) {
+    try {
+      localStorage.setItem(CONSENT_KEY, allow ? 'allow' : 'deny');
+    } catch {}
+  }
   if (typeof window === 'undefined') return false;
   const w = window as GAWindow;
   (w as unknown as Record<string, unknown>)[`ga-disable-${measurementId}`] =

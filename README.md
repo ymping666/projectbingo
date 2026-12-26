@@ -56,11 +56,24 @@ Public production defaults are recorded in `config/analytics.production.json` an
 
 Only an indexable production build on exactly `https://bingocardkit.com` can request Google’s script, and defaults to enabled without an automatic prompt. A saved opt-out (including an earlier rejection) prevents Google script loading. Preview, localhost and automated browsers send nothing. The footer allows turning statistics off or on; failed statistics do not block the activity. Build-time CSP allows Google only when configured. Privacy follows the actual build configuration. A small allowlist maps recognized incoming search or social referrers to fixed public addresses; the original referrer, path, query and fragment are never sent. Unrecognized and missing sources remain unclassified.
 
-Manual events: `template_used`, `generation_success`, `export_success`, `export_error`, `host_start`, `project_import_success`, `sample_download`. Fixed sample links use `sample_download` with export type `sample`; blank sheets use export type `blank` without generation or host events. `export_success` means PDF generation completed and browser download was triggered, not saved or printed. `host_start` occurs at the first real call in a round, including both hosts; opening or restoring is not a generation/start event. Only known template IDs, settings, fixed error categories and sanitized known page paths are sent. No titles, words, IDs, raw errors, JSON, arbitrary query/hash/referrer or file names are included. GA script requests use no referrer, with Google signals and ad personalization off.
+### Verify the download funnel
 
-Local adapter/DOM test success is separate from a deployed real ID and from confirmed GA4 Realtime/DebugView receipt. Do not claim live analytics until the platform actually shows the events.
+The production default is opt-out. Initialization reads the saved preference without writing a new `allow` choice. Existing `allow` values can include defaults saved by earlier versions. They cannot establish explicit consent. Check opt-out before the tag loads, during loading, in a second tab and after restoring a page from history. A refusal clears queued events and the local landing path. Check that no new application events fire after withdrawal.
 
-For the template funnel, use the event-scoped GA4 custom dimension **Landing page path** (`landing_page_path`). Filter or break down an exploration by that dimension and use `template_used`, `generation_success` and `export_success` in order. Compare `sample_download` separately for fixed samples, and use `export_type=blank` for the blank card flow. The path is the first known page in the current browser tab, starts over after 30 minutes without a tracked activity, and contains no query or fragment.
+| Path | Expected events |
+| --- | --- |
+| Download a ready preview | `export_attempt` then `export_success` or `export_error` |
+| Apply edits | `generation_attempt` then `generation_success` or `generation_error` |
+| Create and download edits | `export_attempt`, then the generation sequence. A generation failure ends the attempt there. A successful generation proceeds to the export result. |
+| Save the prepared PDF again | `export_save_click` only |
+| Print a blank sheet | Export sequence with `export_type=blank` |
+| Click a fixed sample or classroom file | `sample_download` or a classroom event, independent of browser generation |
+
+Measure sessions with successful exports against sessions with attempts, segmented by `export_type`. Also report the raw counts. `template_used` can be skipped on a direct link and a ready preview can skip generation. A successful export means the browser download was triggered. File saving, opening and physical printing remain unverified. `host_start` marks the first call in each round. `project_import_success` marks a successful import.
+
+After an approved release, verify Enhanced Measurement is still off and confirm event names and sanitized fields in GA4 Realtime or DebugView on the production origin. Local and preview tests cannot establish receipt. For breakdowns, register event-scoped custom dimensions for `landing_page_path`, `export_type`, `template_id` and `error_code` as needed. The first known path in a tab expires after 30 minutes of inactivity and excludes queries and fragments. Never send user words, titles, project IDs, file names or raw errors.
+
+If the owner wants to count key events, use [Admin > Data display > Events](https://support.google.com/analytics/answer/13128484?hl=en) to mark the verified `export_success` and optionally `classroom_pack_download` separately. Avoid counting both attempts and successes as the same goal. Check event counts before interpreting zero key events.
 
 Run `npm run samples:food` to rebuild the fixed A4 and US Letter Food Vocabulary Classroom Pack and its three separate activity PDFs. Both sizes use the same word list, pictures and Bingo layouts. The OpenMoji artwork attribution is in the source asset folder and on the PDF picture sheets. For the pack pilot, compare `classroom_pack_download` against `classroom_bingo_download`, `classroom_flashcards_download` and `classroom_matching_download` in GA4. Each measures a download-link click.
 

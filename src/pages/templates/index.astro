@@ -15,11 +15,22 @@ import ChristmasBingoLink from '../../components/ChristmasBingoLink.astro';
 ---
 
 <Layout
-  title={`${templates.length} Free Printable Bingo Templates`}
-  description={`Browse ${templates.length} editable Bingo templates for words, letters, numbers, music and celebrations. Preview real cards and customize a printable activity.`}
+  title={`${templates.length} Free Printable Bingo Card Templates`}
+  description={`Pick from ${templates.length} editable Bingo card templates for classroom words, music and parties. Print a blank grid, customize a word list or get a ready-made PDF.`}
 >
   <section class="catalog" aria-labelledby="catalog-title">
-    <h1 id="catalog-title">Find a Bingo template</h1>
+    <h1 id="catalog-title">Printable Bingo card templates</h1>
+    <nav class="catalog-start" aria-label="Choose how to make your cards">
+      <a href={withBase('/blank-bingo-cards/')}>
+        <span>Write by hand</span> <small>Blank 3×3 or 5×5 PDF</small>
+      </a>
+      <a href={withBase('/#make-cards')}>
+        <span>Paste your words</span> <small>Shuffle up to 200 cards</small>
+      </a>
+      <a href={withBase('/esl-bingo/')}>
+        <span>Teach a food lesson</span> <small>24 cards and picture clues</small>
+      </a>
+    </nav>
     <div class="catalog-controls" hidden>
       <label class="catalog-search">
         <Search size={18} aria-hidden="true" />
@@ -156,6 +167,35 @@ import ChristmasBingoLink from '../../components/ChristmasBingoLink.astro';
 </script>
 
 <style>
+  .catalog-start {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-bottom: 22px;
+    background: #eaf4ee;
+    border-radius: 12px;
+  }
+  .catalog-start a {
+    padding: 14px 18px;
+    color: #075a4f;
+    font: 650 16px/1.4 system-ui, sans-serif;
+    text-decoration: none;
+  }
+  .catalog-start a:hover { background: #daece2; }
+  .catalog-start span {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .catalog-start small {
+    display: block;
+    margin-top: 4px;
+    color: #435c55;
+    font: 14px/1.45 system-ui, sans-serif;
+  }
+  @media (max-width: 680px) {
+    .catalog-start { grid-template-columns: 1fr; }
+    .catalog-start a { padding: 10px 14px; font-size: 14px; }
+    .catalog-start small { display: inline; margin-left: 6px; font-size: 13px; }
+  }
   .catalog {
     margin: 28px 0;
   }

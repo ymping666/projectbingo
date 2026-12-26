@@ -195,6 +195,7 @@ export default function Editor({ initial }: { initial: Project }) {
   }
   function createDraftSnapshot() {
     let next: Project;
+    track('generation_attempt', draftParameters());
     try {
       next = generateFrom(draft);
     } catch (error) {
@@ -322,12 +323,6 @@ export default function Editor({ initial }: { initial: Project }) {
     if (isExample) setExample(next);
     else setProject(next);
   };
-  if (!initialized)
-    return (
-      <p className="maker-loading" role="status">
-        Loading the card maker…
-      </p>
-    );
   if (hosting)
     return (
       <div className="inline-host">
@@ -344,9 +339,16 @@ export default function Editor({ initial }: { initial: Project }) {
     <section
       className="workspace"
       aria-label="Bingo card generator"
-      aria-busy={!!busy}
+      aria-busy={!initialized || !!busy}
     >
-      <div className="editor-panel">
+      {/* Reserve the real responsive layout without exposing the example
+          while a saved activity or template link is still being resolved. */}
+      {!initialized && (
+        <div className="maker-loading" role="status">
+          Loading the card maker… <a href="#printables">Browse printable PDFs</a>
+        </div>
+      )}
+      <div className="editor-panel" inert={!initialized}>
         <div className="editor-body">
           <div className="edit-head">
             <label htmlFor="template" id="template-label">
@@ -622,7 +624,7 @@ export default function Editor({ initial }: { initial: Project }) {
           </button>
         </div>
       </div>
-      <div className="preview-panel" id="card-preview">
+      <div className="preview-panel" id="card-preview" inert={!initialized}>
         <div
           className={`snapshot-banner ${dirty ? 'has-edits' : ''}`}
           role={dirty ? 'status' : undefined}

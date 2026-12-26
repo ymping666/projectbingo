@@ -21,6 +21,7 @@ const feedbackSettings = JSON.parse(
   await readFile('config/feedback.production.json', 'utf8'),
 );
 let pages = 0;
+const canonicalUrls = new Set<string>();
 async function inspect(dir: string) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const file = path.join(dir, entry.name);
@@ -59,11 +60,13 @@ async function inspect(dir: string) {
       ...html.matchAll(/<link rel="canonical" href="([^"]+)"/g),
     ];
     assert.equal(canonicals.length, blocked ? 0 : 1, file);
-    if (!blocked)
+    if (!blocked) {
+      canonicalUrls.add(canonicals[0][1]);
       assert.equal(
         canonicals[0][1],
         origin + '/' + relative.replace(/index\.html$/, ''),
       );
+    }
     if (preview) {
       assert(html.includes('Our main site is now'));
       assert(!html.includes('Statistics preferences'));
@@ -94,6 +97,13 @@ if (indexable) {
   }
 }
 const homeHtml = await readFile(`${directory}/index.html`, 'utf8');
+assert.match(homeHtml, /class="editor-panel" inert/);
+assert.match(homeHtml, /class="preview-panel"[^>]* inert/);
+const lesson = await readFile(`${directory}/esl-bingo/index.html`, 'utf8');
+for (const paper of classroomPapers) {
+  const pdf = classroomFilename('pack', paper);
+  assert(lesson.includes(`href="${base}samples/${pdf}" download data-classroom-download="pack" data-classroom-paper="${paper.id}" data-classroom-template="${foodClassroomTemplate}"`));
+}
 const printOptions = homeHtml.match(/<nav[^>]*aria-label="Ready-to-print options"[^>]*>(.*?)<\/nav>/s)?.[1];
 assert(printOptions?.includes(`href="${base}holiday-bingo/"`));
 for (const id of ['christmas-bingo', christmasMusicId, 'winter-bingo', 'new-years-eve-bingo']) {
@@ -161,6 +171,8 @@ const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
 );
 assert.equal(locations.length, indexable ? publicPaths.length : 0);
 assert.equal(new Set(locations).size, locations.length);
+assert.deepEqual(new Set(locations), canonicalUrls);
+assert.deepEqual(canonicalUrls, new Set(indexable ? publicPaths.map(p => origin + p) : []));
 assert(publicPaths.length >= 50);
 const allHtml = await Promise.all(
   publicPaths.map(async (route) => ({
@@ -168,15 +180,33 @@ const allHtml = await Promise.all(
     html: await readFile(path.join(directory, route, 'index.html'), 'utf8'),
   })),
 );
-for (const route of publicPaths.filter((p) => p !== '/'))
-  assert(
-    allHtml.some(
-      (page) =>
-        page.route !== route &&
-        page.html.includes(`href="${base}${route.slice(1)}"`),
-    ),
-    `Orphan page ${route}`,
-  );
+for (const field of [
+  /<title>(.*?)<\/title>/s,
+  /<meta name="description" content="([^"]*)"/,
+  /<h1\b[^>]*>(.*?)<\/h1>/s,
+]) {
+  const seen = new Map<string, string>();
+  for (const { route, html } of allHtml) {
+    const value = html.match(field)?.[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    assert(value, `Missing ${field} on ${route}`);
+    assert(!seen.has(value), `Duplicate ${field} on ${route} and ${seen.get(value)}`);
+    seen.set(value, route);
+  }
+}
+// Only static anchors reachable from the homepage count. Isolated cycles,
+// canonical tags and links inside scripts do not provide a crawl path.
+const links = new Map<string, string[]>(allHtml.map(({ route, html }) => [
+  route,
+  [...html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').matchAll(/<a\s[^>]*?\bhref="([^"]+)"/g)]
+    .map(([, href]) => href.split(/[?#]/)[0])
+    .filter(path => path.startsWith(base))
+    .map(path => '/' + path.slice(base.length)),
+]));
+const reached = new Set(['/']);
+for (const route of reached)
+  for (const target of links.get(route) ?? [])
+    if (links.has(target)) reached.add(target);
+for (const route of publicPaths) assert(reached.has(route), `Unreachable page ${route}`);
 for (const url of locations) {
   assert(url.startsWith(origin + '/'));
   await access(path.join(directory, new URL(url).pathname, 'index.html'));

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   analyticsConfigured,
+  CONSENT_KEY,
   readConsent,
   setAnalyticsConsent,
 } from '../lib/analytics';
@@ -10,9 +11,25 @@ export default function AnalyticsConsent() {
     [message, setMessage] = useState('');
   useEffect(() => {
     if (!analyticsConfigured) return;
-    const saved = readConsent();
-    setEnabled(saved !== false);
-    void setAnalyticsConsent(saved !== false);
+    const sync = () => {
+      // A site default is not a choice made by the visitor.
+      const allow = readConsent() !== false;
+      setEnabled(allow);
+      void setAnalyticsConsent(allow, { persist: false });
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CONSENT_KEY) sync();
+    };
+    const onReturn = (event: PageTransitionEvent) => {
+      if (event.persisted) sync();
+    };
+    sync();
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onReturn);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onReturn);
+    };
   }, []);
   if (!analyticsConfigured) return null;
   const choose = (allow: boolean) => {

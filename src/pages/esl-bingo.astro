@@ -1,4 +1,48 @@
 ---
 import GuidePage from '../components/GuidePage.astro';
+import { classroomFilename, classroomPapers, foodClassroomTemplate } from '../lib/food-classroom';
+import { withBase } from '../lib/url';
 ---
-<GuidePage slug="esl-bingo" />
+<GuidePage slug="esl-bingo">
+  <section slot="after-intro" class="lesson" aria-labelledby="lesson-title">
+    <h2 id="lesson-title">A 10-minute listening game for 24 learners</h2>
+    <p>Print the 16 picture flashcards and the 24 different 3×3 boards.
+      Use the teacher sheet in this pack to call the words and check winners.</p>
+    <div class="lesson-files">
+      {classroomPapers.map((paper) => (
+        <a href={withBase(`/samples/${classroomFilename('pack', paper)}`)}
+          download data-classroom-download="pack" data-classroom-paper={paper.id}
+          data-classroom-template={foodClassroomTemplate}>Download {paper.label} lesson PDF</a>
+      ))}
+    </div>
+    <ol>
+      <li><strong>2 minutes</strong> · Show the pictures and say each word together.
+        Hand out one board per learner and mark the free center.</li>
+      <li><strong>6 minutes</strong> · Read a clue, let the class guess, then say
+        the exact word. Mark it on your sheet. Continue with the other words
+        until someone makes a row, column or diagonal.</li>
+      <li><strong>2 minutes</strong> · Check the winning line. In pairs, describe
+        one more food without saying its name.</li>
+    </ol>
+    <details>
+      <summary>Three clues to read aloud, with answers</summary>
+      <ul>
+        <li>Peel my yellow skin. I am long and curved. <strong>Banana</strong></li>
+        <li>I grow underground and have a crunchy orange root. <strong>Carrot</strong></li>
+        <li>Eat me in a cone before I melt. <strong>Ice cream</strong></li>
+      </ul>
+    </details>
+    <p>Teaching a larger group? <a href={withBase('/classroom-bingo/')}>Plan the number of sheets</a>
+      or <a href={withBase('/templates/food-vocabulary-bingo/')}>edit the 50-word food template</a>.
+      The custom game has its own caller list.</p>
+  </section>
+</GuidePage>
+<style>
+  .lesson { max-width: 780px; margin: 0 auto 32px; padding: clamp(16px, 4vw, 32px); background: #fff; border-left: 5px solid #e5aa48; }
+  .lesson li { margin-bottom: 10px; line-height: 1.6; }
+  .lesson summary { cursor: pointer; font-weight: bold; padding: 12px 0; }
+  .lesson a { text-decoration: underline; color: #006454; }
+  .lesson-files { display: flex; gap: 12px; flex-wrap: wrap; }
+  .lesson-files a { padding: 14px 16px; border-radius: 8px; color: white; background: #006454; text-decoration: none; }
+  .lesson-files a:hover { background: #004c41; }
+</style>

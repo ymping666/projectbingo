@@ -116,9 +116,9 @@ it('reports only permitted metadata for attempts, failed generation and manual s
   const emit = vi.fn();
   const track = createTracker(emit, () => true, () => '/?template=private');
   const input = { title: 'private', errorCode: 'private', templateId: 'winter-bingo', count: 30 };
-  for (const event of ['export_attempt', 'generation_error', 'export_save_click'] as const)
+  for (const event of ['generation_attempt', 'export_attempt', 'generation_error', 'export_save_click'] as const)
     track(event, input);
-  expect(emit).toHaveBeenCalledTimes(3);
+  expect(emit).toHaveBeenCalledTimes(4);
   expect(emit.mock.calls[0][1]).toMatchObject({ template_id: 'winter-bingo', card_count: 30 });
   expect(JSON.stringify(emit.mock.calls)).not.toContain('private');
 });

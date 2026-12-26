@@ -43,6 +43,7 @@ body:has(.maker-title) .site-header {
   margin-left: 4px;
 }
 #make-cards .workspace {
+  position: relative;
   grid-template-columns: minmax(380px, 41%) minmax(0, 1fr);
   border: 1px solid var(--edge);
   border-radius: 15px;
@@ -463,12 +464,23 @@ body:has(.maker-title) .site-header {
     padding-inline: 2px;
   }
 }
+#make-cards .workspace > [inert] {
+  visibility: hidden;
+}
 .maker-loading {
-  min-height: min(720px, 85vh);
+  position: absolute;
+  inset: 0;
   padding: 24px;
-  border: 1px solid var(--edge);
-  border-radius: 15px;
-  background: #fff;
+  background: linear-gradient(110deg, #fff, #f1f7f4);
+}
+.maker-loading a {
+  color: var(--teal);
+  text-decoration: underline;
+}
+@media (scripting: none) {
+  #make-cards .workspace {
+    display: none;
+  }
 }
 @media (min-width: 821px) and (max-height: 800px) {
   .maker-title {

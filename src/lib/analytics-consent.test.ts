@@ -23,7 +23,17 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
-it('requests nothing before opt-in or after rejection; contains script network failure', async () => {
+it('does not persist the production default as a visitor choice', async () => {
+  const a = await import('./analytics');
+  const loading = a.setAnalyticsConsent(true, { persist: false });
+  expect(a.readConsent()).toBeUndefined();
+  const script = vi.mocked(document.head.append).mock.calls[0][0] as HTMLScriptElement;
+  script.dispatchEvent(new Event('load'));
+  await loading;
+  await a.setAnalyticsConsent(false);
+  expect(a.readConsent()).toBe(false);
+});
+it('requests nothing before initialization or after rejection; contains script network failure', async () => {
   const a = await import('./analytics');
   expect(a.analyticsConfigured).toBe(true);
   expect(document.head.append).not.toHaveBeenCalled();

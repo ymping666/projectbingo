@@ -8,9 +8,9 @@ export type Guide = {
 export const guides: Guide[] = [
   {
     slug: 'esl-bingo',
-    title: 'ESL Bingo for Vocabulary Review',
+    title: 'ESL Food Bingo and Vocabulary Games',
     description:
-      'Plan an English vocabulary review with familiar words, clear calls, definition clues and a useful follow-up conversation.',
+      'Print 24 food Bingo cards and picture flashcards for a short ESL listening lesson. Try three clues, then adapt the same routine to jobs, animals or places.',
     sections: [
       {
         title: 'Choose what learners already know',

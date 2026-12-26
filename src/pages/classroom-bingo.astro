@@ -9,20 +9,36 @@ const p = sampleProject(t);
 ---
 
 <Layout
-  title="Classroom Bingo: Choose, Print and Host an Activity"
-  description="A practical teacher guide to letter, number and vocabulary Bingo: choose grids, print different cards for a class, save the project, and check the same activity."
+  title="Printable Classroom Bingo Cards and Sheet Calculator"
+  description="Plan paper for 1–200 students, print different Bingo cards and keep the matching caller list. Choose a sight word game or a ready-to-print 24-card food lesson."
 >
   <section class="page-intro">
-    <div class="eyebrow">FOR TEACHERS</div><h1>
-      Printable Classroom Bingo<br /><em>Different cards for every student</em>
-    </h1><p>
+    <h1>Printable classroom Bingo cards</h1><p>
       Generate up to 200 unique card layouts from one word list. Print the
       cards and use the same caller list for the whole class.
     </p><a
       class="button primary"
       href={withBase('/?template=sight-word-bingo')}
       data-template-use={t.id}
-      data-template-size={t.size}>Make cards for your class ↗</a>
+      data-template-size={t.size}>Make sight word cards ↗</a>
+  </section>
+  <section class="paper-plan" aria-labelledby="paper-heading">
+    <div>
+      <h2 id="paper-heading">How many sheets do I need?</h2>
+      <p>Allow one card per student. These totals cover single-sided player
+        sheets only. Print the caller list and rules once per group.</p>
+      <label for="students">Students (1–200)</label>
+      <input id="students" type="number" min="1" max="200" required value="24" disabled />
+      <noscript>Divide the class size by the number of cards per page and round up.</noscript>
+    </div>
+    <div>
+      <output for="students" id="sheets" aria-live="polite">
+        24 students need 24 sheets at one per page, 12 at two, or 6 at four.
+      </output>
+      <p>Try two per page for reading practice. With four per page,
+        print one test sheet and check the longest words before copying.</p>
+      <a href={withBase('/esl-bingo/')}>Get a 24-card food lesson with picture cards</a>
+    </div>
   </section>
   <section class="template-detail">
     <article class="article">
@@ -74,10 +90,10 @@ const p = sampleProject(t);
       <h2>Prepare different cards for the whole class</h2><ol>
         <li>
           Open a template, review the list, and set Number of cards to your
-          learner count, from 1 to 200. The template loads as edits; it does not
-          replace the saved activity immediately.
+          learner count, from 1 to 200. A new visitor can print the preview
+          directly. If you already have a saved activity, the template opens as edits.
         </li><li>
-          Choose the grid and FREE setting. Generate once and confirm the
+          Choose the grid and FREE setting. Apply any edits once and confirm
           replacement only when ready. Each generated card has a distinct layout
           and a full card ID; simultaneous winners are still possible.
         </li><li>
@@ -148,3 +164,35 @@ const p = sampleProject(t);
     </section>
   </article></Layout
 >
+
+<script>
+  const students = document.querySelector<HTMLInputElement>('#students')!;
+  const sheets = document.querySelector<HTMLOutputElement>('#sheets')!;
+  function updatePlan() {
+    const count = students.valueAsNumber;
+    sheets.value = !students.validity.valid
+      ? 'Enter a whole number from 1 to 200.'
+      : count === 1
+        ? 'One student needs one sheet at any layout.'
+        : `${count} students need ${count} sheets at one per page, ${Math.ceil(count / 2)} at two, or ${Math.ceil(count / 4)} at four.`;
+  }
+  students.disabled = false;
+  updatePlan();
+  students.addEventListener('input', updatePlan);
+</script>
+<style>
+  .paper-plan {
+    display: grid;
+    gap: 22px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    align-items: center;
+    background: #edf6f2;
+    padding: clamp(16px, 3vw, 30px);
+    margin-bottom: 28px;
+    border-radius: 12px;
+  }
+  .paper-plan output { display: block; font: 650 19px/1.5 system-ui, sans-serif; color: #154d42; }
+  .paper-plan p { color: #405850; }
+  .paper-plan input { width: 100px; padding: 10px; }
+  .paper-plan a { color: #07594b; text-decoration: underline; }
+</style>

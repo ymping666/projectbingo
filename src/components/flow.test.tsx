@@ -88,6 +88,9 @@ it('exports Animals four-up, then restores the same cards and print settings', a
   await screen.findByText(/PDF ready:/, {}, { timeout: 15000 });
   const pdf = await PDFDocument.load(await blobBytes(blobs[0]));
   expect(pdf.getPageCount()).toBe(13);
+  expect(vi.mocked(track).mock.calls.map(([name]) => name)).toEqual([
+    'export_attempt', 'export_success',
+  ]);
   const saved = stored();
   expect(saved.templateId).toBe('animal-bingo');
   expect(saved.print).toMatchObject({ perPage: 4, theme: 'themed' });
@@ -407,6 +410,7 @@ it('offers both dirty download branches and exports the exact new snapshot, with
   const pdf = await PDFDocument.load(await blobBytes(blobs.at(-1)!));
   expect(pdf.getTitle()).toBe(next.title);
   expect(screen.getByText(next.cards[0].id)).toBeTruthy();
+  expect(vi.mocked(track).mock.calls.filter(([name]) => name === 'generation_attempt')).toHaveLength(1);
   expect(
     vi.mocked(track).mock.calls.filter((c) => c[0] === 'generation_success'),
   ).toHaveLength(1);
@@ -443,7 +447,8 @@ it('shows invalid edits near the action and excludes them from PDF export errors
   expect(stored().id).toBe(original.id);
   expect(blobs).toHaveLength(0);
   expect(vi.mocked(track).mock.calls.map(([event]) => event)).toEqual([
-    'generation_error', 'export_attempt', 'generation_error',
+    'generation_attempt', 'generation_error', 'export_attempt',
+    'generation_attempt', 'generation_error',
   ]);
   expect(JSON.stringify(vi.mocked(track).mock.calls)).not.toContain('Enter a title');
 
